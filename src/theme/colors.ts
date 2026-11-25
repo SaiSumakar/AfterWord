@@ -1,0 +1,77 @@
+export const lightColors = {
+  // Backgrounds
+  background: "#FAF9F6",
+  surface: "#FFFFFF",
+  surfaceSecondary: "#F3F1EC",
+
+  // Text
+  textPrimary: "#252521",
+  textSecondary: "#77766F",
+  textTertiary: "#A3A198",
+  textInverse: "#FFFFFF",
+
+  // Accent
+  primary: "#667C68",
+  primaryHover: "#536A55",
+  primaryLight: "#E8EEE7",
+
+  // Borders
+  border: "#E8E6DF",
+  borderStrong: "#D5D2C9",
+
+  // Status
+  success: "#548263",
+  successBackground: "#E8F1EA",
+
+  warning: "#B88A43",
+  warningBackground: "#F8F0DF",
+
+  error: "#C15C55",
+  errorBackground: "#F8E9E7",
+
+  info: "#6486A2",
+  infoBackground: "#EAF0F5",
+
+  // Miscellaneous
+  overlay: "rgba(0, 0, 0, 0.4)",
+  transparent: "transparent",
+} as const;
+
+export const darkColors = {
+  // Backgrounds
+  background: "#191A18",
+  surface: "#222420",
+  surfaceSecondary: "#2B2D28",
+
+  // Text
+  textPrimary: "#F0EFE9",
+  textSecondary: "#B0B0A6",
+  textTertiary: "#85867D",
+  textInverse: "#252521",
+
+  // Accent
+  primary: "#91A992",
+  primaryHover: "#A6B9A6",
+  primaryLight: "#303B31",
+
+  // Borders
+  border: "#363831",
+  borderStrong: "#494B43",
+
+  // Status
+  success: "#8CB899",
+  successBackground: "#29382D",
+
+  warning: "#D5AD69",
+  warningBackground: "#3D3425",
+
+  error: "#D98279",
+  errorBackground: "#402C2A",
+
+  info: "#8AAAC5",
+  infoBackground: "#293641",
+
+  // Miscellaneous
+  overlay: "rgba(0, 0, 0, 0.65)",
+  transparent: "transparent",
+} as const;

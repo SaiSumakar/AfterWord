@@ -1,0 +1,80 @@
+import { eq, desc } from "drizzle-orm";
+
+import type { NoteRepository } from "@/domain/repositories/note.repository";
+import type { Note, CreateNoteDTO, UpdateNoteDTO } from "@/domain/entities/note";
+
+import { getDatabase } from "../db";
+import { notes } from "../schema/notes";
+
+export class SQLiteNoteRepository implements NoteRepository {
+  private readonly db = getDatabase();
+
+  async create(data: CreateNoteDTO): Promise<Note> {
+    const now = new Date();
+
+    const note: Note = {
+      id: crypto.randomUUID(),
+      bookId: data.bookId,
+      title: data.title ?? null,
+      content: data.content ?? null,
+      pageNumber: data.pageNumber ?? null,
+      referenceText: data.referenceText ?? null,
+      position: data.position ?? 0,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    await this.db.insert(notes).values(note);
+
+    return note;
+  }
+
+  async findById(id: string): Promise<Note | null> {
+    const result = await this.db
+      .select()
+      .from(notes)
+      .where(eq(notes.id, id))
+      .limit(1);
+
+    return result[0] ?? null;
+  }
+
+  async findByBookId(bookId: string): Promise<Note[]> {
+    return this.db
+      .select()
+      .from(notes)
+      .where(eq(notes.bookId, bookId))
+      .orderBy(notes.position, desc(notes.createdAt));
+  }
+
+  async findAll(): Promise<Note[]> {
+    return this.db
+      .select()
+      .from(notes)
+      .orderBy(desc(notes.createdAt));
+  }
+
+  async update(data: UpdateNoteDTO): Promise<Note | null> {
+    const { id, ...updates } = data;
+
+    if (Object.keys(updates).length === 0) {
+      return this.findById(id);
+    }
+
+    await this.db
+      .update(notes)
+      .set({
+        ...updates,
+        updatedAt: new Date(),
+      })
+      .where(eq(notes.id, id));
+
+    return this.findById(id);
+  }
+
+  async delete(id: string): Promise<void> {
+    await this.db
+      .delete(notes)
+      .where(eq(notes.id, id));
+  }
+}

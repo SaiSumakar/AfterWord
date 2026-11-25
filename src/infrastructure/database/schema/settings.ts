@@ -1,0 +1,24 @@
+import { sql } from "drizzle-orm";
+import {
+  sqliteTable,
+  text,
+  integer,
+} from "drizzle-orm/sqlite-core";
+
+export const settings = sqliteTable("settings", {
+  // Application-controlled setting identifier
+  key: text("key").primaryKey(),
+
+  // User-selected setting value
+  value: text("value").notNull(),
+
+  updatedAt: integer("updated_at", {
+    mode: "timestamp",
+  })
+    .notNull()
+    .default(sql`(unixepoch())`),
+});
+
+// Inferred types
+export type Setting = typeof settings.$inferSelect;
+export type NewSetting = typeof settings.$inferInsert;
