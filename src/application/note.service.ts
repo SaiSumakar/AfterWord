@@ -4,7 +4,9 @@ import type {
   CreateNoteDTO,
   CreateNoteWithImagesDTO,
   UpdateNoteDTO,
+  UpdateNoteWithImagesDTO,
 } from "@/domain/entities/note";
+import type { NoteImage } from "@/domain/entities/note_image";
 
 import type { BookRepository } from "@/domain/repositories/book.repository";
 import type { NoteRepository } from "@/domain/repositories/note.repository";
@@ -440,9 +442,9 @@ export class NoteService {
   // Update Note
   // ========================================
 
-  async updateNote(
+  private async prepareNoteUpdate(
     data: UpdateNoteDTO,
-  ): Promise<Note> {
+  ): Promise<{ existingNote: Note; updates: UpdateNoteDTO }> {
     if (!data || typeof data !== "object") {
       throw new ValidationError(
         "Invalid note update data.",
@@ -532,12 +534,17 @@ export class NoteService {
       updates.position = position;
     }
 
-    // Nothing to update
+    return { existingNote, updates };
+  }
+
+  private async persistNoteUpdate(
+    existingNote: Note,
+    updates: UpdateNoteDTO,
+  ): Promise<Note> {
     if (Object.keys(updates).length === 1) {
       return existingNote;
     }
 
-    // Persist changes
     const updatedNote = await this.executeOperation(
       () => this.noteRepository.update(updates),
       "update note",
@@ -545,11 +552,109 @@ export class NoteService {
 
     if (!updatedNote) {
       throw new NotFoundError(
-        `Note with ID "${id}" was not found.`,
+        `Note with ID "${updates.id}" was not found.`,
       );
     }
 
     return updatedNote;
+  }
+
+  async updateNote(
+    data: UpdateNoteDTO,
+  ): Promise<Note> {
+    const { existingNote, updates } = await this.prepareNoteUpdate(data);
+    return this.persistNoteUpdate(existingNote, updates);
+  }
+
+  async updateNoteWithImages(
+    data: UpdateNoteWithImagesDTO,
+  ): Promise<Note> {
+    if (
+      !data ||
+      typeof data !== "object" ||
+      !Array.isArray(data.retainedImageIds) ||
+      !Array.isArray(data.imageUris)
+    ) {
+      throw new ValidationError("Invalid note with images update data.");
+    }
+
+    const { existingNote, updates } = await this.prepareNoteUpdate(data.note);
+    const currentImages = await this.executeOperation(
+      () => this.noteImageRepository.findByNoteId(existingNote.id),
+      "retrieve note images",
+    );
+    const retainedImageIds = new Set<string>();
+
+    for (const imageId of data.retainedImageIds) {
+      this.validateId(imageId, "image ID");
+      const normalizedId = imageId.trim();
+      if (!currentImages.some((image) => image.id === normalizedId)) {
+        throw new ValidationError(
+          `Image with ID "${imageId}" does not belong to this note.`,
+        );
+      }
+      retainedImageIds.add(normalizedId);
+    }
+
+    const nextPosition =
+      currentImages.reduce(
+        (highest, image) => Math.max(highest, image.position),
+        -1,
+      ) + 1;
+    const createdImages: { savedImage: SavedImage; row?: NoteImage }[] = [];
+
+    try {
+      for (const [index, imageUri] of data.imageUris.entries()) {
+        const savedImage = await this.executeOperation(
+          () => this.imageStorage.saveImage(imageUri),
+          "save image",
+        );
+        const createdImage: { savedImage: SavedImage; row?: NoteImage } = {
+          savedImage,
+        };
+        createdImages.push(createdImage);
+
+        createdImage.row = await this.executeOperation(
+          () =>
+            this.noteImageRepository.create({
+              noteId: existingNote.id,
+              imageUri: savedImage.uri,
+              fileName: savedImage.fileName,
+              width: savedImage.width,
+              height: savedImage.height,
+              fileSize: savedImage.fileSize,
+              mimeType: savedImage.mimeType,
+              position: nextPosition + index,
+            }),
+          "create note image",
+        );
+      }
+    } catch (error) {
+      await Promise.allSettled(
+        createdImages.map(async ({ savedImage, row }) => {
+          if (row) {
+            await this.noteImageRepository.delete(row.id);
+          }
+          await this.imageStorage.deleteImage(savedImage.fileName);
+        }),
+      );
+      throw error;
+    }
+
+    for (const image of currentImages) {
+      if (retainedImageIds.has(image.id)) continue;
+
+      await this.executeOperation(
+        () => this.noteImageRepository.delete(image.id),
+        "delete note image",
+      );
+      await this.executeOperation(
+        () => this.imageStorage.deleteImage(image.fileName),
+        "delete note image file",
+      );
+    }
+
+    return this.persistNoteUpdate(existingNote, updates);
   }
 
   // ========================================

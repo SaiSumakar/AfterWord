@@ -49,3 +49,9 @@ export interface UpdateNoteDTO {
 
   position?: number;
 }
+
+export interface UpdateNoteWithImagesDTO {
+  note: UpdateNoteDTO;
+  retainedImageIds: string[];
+  imageUris: string[];
+}
