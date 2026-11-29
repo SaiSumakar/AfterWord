@@ -34,6 +34,11 @@ export interface CreateNoteDTO {
   position?: number;
 }
 
+export interface CreateNoteWithImagesDTO {
+  note: CreateNoteDTO;
+  imageUris: string[];
+}
+
 export interface UpdateNoteDTO {
   id: string;
 

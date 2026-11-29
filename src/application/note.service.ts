@@ -2,12 +2,14 @@
 import type {
   Note,
   CreateNoteDTO,
+  CreateNoteWithImagesDTO,
   UpdateNoteDTO,
 } from "@/domain/entities/note";
 
 import type { BookRepository } from "@/domain/repositories/book.repository";
 import type { NoteRepository } from "@/domain/repositories/note.repository";
-// import type { NoteImageRepository } from "@/domain/repositories/note-image.repository";
+import type { NoteImageRepository } from "@/domain/repositories/note-image.repository";
+import type { SavedImage } from "@/infrastructure/storage/image-storage.types";
 
 // TO DO
 // 1. create
@@ -31,7 +33,8 @@ import {
  * The actual implementation belongs to the infrastructure layer.
  */
 export interface ImageStorage {
-  delete(uri: string): Promise<void>;
+  saveImage(sourceUri: string): Promise<SavedImage>;
+  deleteImage(fileName: string): Promise<boolean>;
 }
 
 // ==========================================
@@ -42,7 +45,7 @@ export class NoteService {
   constructor(
     private readonly noteRepository: NoteRepository,
     private readonly bookRepository: BookRepository,
-    // private readonly noteImageRepository: NoteImageRepository,
+    private readonly noteImageRepository: NoteImageRepository,
     private readonly imageStorage: ImageStorage,
   ) {}
 
@@ -347,6 +350,56 @@ export class NoteService {
       () => this.noteRepository.create(normalizedData),
       "create note",
     );
+  }
+
+  async createNoteWithImages(
+    data: CreateNoteWithImagesDTO,
+  ): Promise<Note> {
+    if (
+      !data ||
+      typeof data !== "object" ||
+      !Array.isArray(data.imageUris)
+    ) {
+      throw new ValidationError("Invalid note with images data.");
+    }
+
+    const note = await this.createNote(data.note);
+    const savedImages: SavedImage[] = [];
+
+    try {
+      for (const [position, imageUri] of data.imageUris.entries()) {
+        const savedImage = await this.executeOperation(
+          () => this.imageStorage.saveImage(imageUri),
+          "save image",
+        );
+        savedImages.push(savedImage);
+
+        await this.executeOperation(
+          () =>
+            this.noteImageRepository.create({
+              noteId: note.id,
+              imageUri: savedImage.uri,
+              fileName: savedImage.fileName,
+              width: savedImage.width,
+              height: savedImage.height,
+              fileSize: savedImage.fileSize,
+              mimeType: savedImage.mimeType,
+              position,
+            }),
+          "create note image",
+        );
+      }
+
+      return note;
+    } catch (error) {
+      await Promise.allSettled([
+        ...savedImages.map(({ fileName }) =>
+          Promise.resolve().then(() => this.imageStorage.deleteImage(fileName)),
+        ),
+        Promise.resolve().then(() => this.noteRepository.delete(note.id)),
+      ]);
+      throw error;
+    }
   }
 
   // ========================================
