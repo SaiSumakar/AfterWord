@@ -661,75 +661,44 @@ export class NoteService {
   // Delete Note
   // ========================================
 
-  // async deleteNote(id: string): Promise<void> {
-  //   this.validateId(id, "note ID");
+  async deleteNote(id: string): Promise<void> {
+    const note = await this.getExistingNote(id);
+    const images = await this.executeOperation(
+      () => this.noteImageRepository.findByNoteId(note.id),
+      "retrieve note images",
+    );
 
-  //   const noteId = id.trim();
+    await this.executeOperation(
+      () => this.noteRepository.delete(note.id),
+      "delete note",
+    );
 
-  //   // 1. Ensure note exists
-  //   await this.getExistingNote(noteId);
+    if (images.length === 0) return;
 
-  //   // 2. Retrieve associated images before deleting
-  //   // the note because their database records will
-  //   // be removed by ON DELETE CASCADE.
-  //   const images = await this.executeOperation(
-  //     () => this.noteImageRepository.findByNoteId(noteId),
-  //     "retrieve note images",
-  //   );
+    const results = await Promise.allSettled(
+      images.map(({ fileName }) =>
+        this.executeOperation(
+          () => this.imageStorage.deleteImage(fileName),
+          "delete note image file",
+        ),
+      ),
+    );
+    const failedDeletions = results.flatMap((result, index) =>
+      result.status === "rejected"
+        ? [{ fileName: images[index].fileName, error: result.reason }]
+        : [],
+    );
 
-  //   // 3. Delete the note.
-  //   //
-  //   // SQLite ON DELETE CASCADE automatically removes:
-  //   // - note_images records
-  //   // - note_tags associations
-  //   //
-  //   // Actual tag records are preserved.
-  //   await this.executeOperation(
-  //     () => this.noteRepository.delete(noteId),
-  //     "delete note",
-  //   );
-
-  //   // 4. Delete physical image files.
-  //   //
-  //   // Attempt every deletion, even if one fails.
-  //   // This prevents one problematic file from
-  //   // stopping cleanup of the remaining files.
-  //   const results = await Promise.allSettled(
-  //     images.map((image) =>
-  //       this.imageStorage.delete(image.imageUri),
-  //     ),
-  //   );
-
-  //   const failedDeletions = results
-  //     .map((result, index) => ({
-  //       result,
-  //       image: images[index],
-  //     }))
-  //     .filter(
-  //       (
-  //         item,
-  //       ): item is {
-  //         result: PromiseRejectedResult;
-  //         image: (typeof images)[number];
-  //       } => item.result.status === "rejected",
-  //     );
-
-  //   // 5. Report cleanup failures.
-  //   //
-  //   // The note and its database associations
-  //   // have already been deleted at this point.
-  //   if (failedDeletions.length > 0) {
-  //     throw new RepositoryError(
-  //       `Note was deleted, but ${failedDeletions.length} image file(s) could not be removed.`,
-  //       new AggregateError(
-  //         failedDeletions.map(
-  //           (item) => item.result.reason,
-  //         ),
-  //         "Image file cleanup failed.",
-  //       ),
-  //     );
-  //   }
-  // }
+    if (failedDeletions.length > 0) {
+      const fileNames = failedDeletions
+        .map(({ fileName }) => `"${fileName}"`)
+        .join(", ");
+      throw new RepositoryError(
+        `Note was deleted, but image file cleanup failed for ${failedDeletions.length} file(s): ${fileNames}.`,
+        failedDeletions,
+      );
+    }
+  }
 
   // ========================================
   // Update Note Position
