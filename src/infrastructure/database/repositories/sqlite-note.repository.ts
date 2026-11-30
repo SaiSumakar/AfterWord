@@ -1,10 +1,11 @@
-import { eq, desc } from "drizzle-orm";
+import { asc, eq, desc } from "drizzle-orm";
 
 import type { NoteRepository } from "@/domain/repositories/note.repository";
 import type { Note, CreateNoteDTO, UpdateNoteDTO } from "@/domain/entities/note";
 
 import { getDatabase } from "../db";
 import { notes } from "../schema/notes";
+import { noteTags } from "../schema/note-tags";
 
 export class SQLiteNoteRepository implements NoteRepository {
   private readonly db = getDatabase();
@@ -45,6 +46,17 @@ export class SQLiteNoteRepository implements NoteRepository {
       .from(notes)
       .where(eq(notes.bookId, bookId))
       .orderBy(notes.position, desc(notes.createdAt));
+  }
+
+  async findByTagId(tagId: string): Promise<Note[]> {
+    const results = await this.db
+      .select({ note: notes })
+      .from(notes)
+      .innerJoin(noteTags, eq(notes.id, noteTags.noteId))
+      .where(eq(noteTags.tagId, tagId))
+      .orderBy(asc(notes.position), desc(notes.createdAt));
+
+    return results.map(({ note }) => note);
   }
 
   async findAll(): Promise<Note[]> {

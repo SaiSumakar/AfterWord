@@ -22,6 +22,11 @@ export interface NoteRepository {
   findByBookId(bookId: string): Promise<Note[]>;
 
   /**
+   * Retrieve all notes associated with a tag.
+   */
+  findByTagId(tagId: string): Promise<Note[]>;
+
+  /**
    * Retrieve all notes.
    */
   findAll(): Promise<Note[]>;

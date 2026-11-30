@@ -574,6 +574,27 @@ export class NoteService {
     return this.getNotesWithImages(notes);
   }
 
+  async getNotesByTagId(tagId: string): Promise<NoteWithImages[]> {
+    this.validateId(tagId, "tag ID");
+    const normalizedTagId = tagId.trim();
+    const tag = await this.executeOperation(
+      () => this.tagRepository.getById(normalizedTagId),
+      "retrieve tag",
+    );
+
+    if (!tag) {
+      throw new NotFoundError(
+        `Tag with ID "${tagId}" was not found.`,
+      );
+    }
+
+    const notes = await this.executeOperation(
+      () => this.noteRepository.findByTagId(tag.id),
+      "retrieve notes for tag",
+    );
+    return this.getNotesWithImages(notes);
+  }
+
   // ========================================
   // Get All Notes
   // ========================================
