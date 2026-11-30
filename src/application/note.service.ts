@@ -1,6 +1,7 @@
 
 import type {
   Note,
+  NoteWithImages,
   CreateNoteDTO,
   CreateNoteWithImagesDTO,
   UpdateNoteDTO,
@@ -38,6 +39,7 @@ import {
  */
 export interface ImageStorage {
   saveImage(sourceUri: string): Promise<SavedImage>;
+  getImageUri(fileName: string): string;
   deleteImage(fileName: string): Promise<boolean>;
 }
 
@@ -58,6 +60,55 @@ export class NoteService {
   // ========================================
   // Private Helpers
   // ========================================
+
+  private toNoteWithImages(
+    note: Note,
+    images: NoteImage[],
+  ): NoteWithImages {
+    return {
+      ...note,
+      images: images.map((image) => ({
+        ...image,
+        uri: this.imageStorage.getImageUri(image.fileName),
+      })),
+    };
+  }
+
+  private async getNoteWithImages(note: Note): Promise<NoteWithImages> {
+    const images = await this.executeOperation(
+      () => this.noteImageRepository.findByNoteId(note.id),
+      "retrieve note images",
+    );
+
+    return this.toNoteWithImages(note, images);
+  }
+
+  private async getNotesWithImages(
+    notes: Note[],
+  ): Promise<NoteWithImages[]> {
+    if (notes.length === 0) {
+      return [];
+    }
+
+    const images = await this.executeOperation(
+      () => this.noteImageRepository.findByNoteIds(notes.map(({ id }) => id)),
+      "retrieve note images",
+    );
+    const imagesByNoteId = new Map<string, NoteImage[]>();
+
+    for (const image of images) {
+      const noteImages = imagesByNoteId.get(image.noteId);
+      if (noteImages) {
+        noteImages.push(image);
+      } else {
+        imagesByNoteId.set(image.noteId, [image]);
+      }
+    }
+
+    return notes.map((note) =>
+      this.toNoteWithImages(note, imagesByNoteId.get(note.id) ?? []),
+    );
+  }
 
   /**
    * Execute a repository or storage operation
@@ -353,7 +404,7 @@ export class NoteService {
   // Create Note
   // ========================================
 
-  async createNote(data: CreateNoteDTO): Promise<Note> {
+  async createNote(data: CreateNoteDTO): Promise<NoteWithImages> {
     if (!data || typeof data !== "object") {
       throw new ValidationError(
         "Invalid note data.",
@@ -421,7 +472,7 @@ export class NoteService {
     );
 
     if (!tagIds || tagIds.length === 0) {
-      return note;
+      return this.toNoteWithImages(note, []);
     }
 
     try {
@@ -446,12 +497,12 @@ export class NoteService {
       throw error;
     }
 
-    return note;
+    return this.toNoteWithImages(note, []);
   }
 
   async createNoteWithImages(
     data: CreateNoteWithImagesDTO,
-  ): Promise<Note> {
+  ): Promise<NoteWithImages> {
     if (
       !data ||
       typeof data !== "object" ||
@@ -486,7 +537,7 @@ export class NoteService {
         );
       }
 
-      return note;
+      return await this.getNoteWithImages(note);
     } catch (error) {
       await Promise.allSettled([
         ...savedImages.map(({ fileName }) =>
@@ -502,8 +553,9 @@ export class NoteService {
   // Get Note By ID
   // ========================================
 
-  async getNoteById(id: string): Promise<Note> {
-    return this.getExistingNote(id);
+  async getNoteById(id: string): Promise<NoteWithImages> {
+    const note = await this.getExistingNote(id);
+    return this.getNoteWithImages(note);
   }
 
   // ========================================
@@ -512,24 +564,26 @@ export class NoteService {
 
   async getNotesByBookId(
     bookId: string,
-  ): Promise<Note[]> {
+  ): Promise<NoteWithImages[]> {
     const book = await this.getExistingBook(bookId);
 
-    return this.executeOperation(
+    const notes = await this.executeOperation(
       () => this.noteRepository.findByBookId(book.id),
       "retrieve notes for book",
     );
+    return this.getNotesWithImages(notes);
   }
 
   // ========================================
   // Get All Notes
   // ========================================
 
-  async getAllNotes(): Promise<Note[]> {
-    return this.executeOperation(
+  async getAllNotes(): Promise<NoteWithImages[]> {
+    const notes = await this.executeOperation(
       () => this.noteRepository.findAll(),
       "retrieve notes",
     );
+    return this.getNotesWithImages(notes);
   }
 
   // ========================================
@@ -671,15 +725,20 @@ export class NoteService {
 
   async updateNote(
     data: UpdateNoteDTO,
-  ): Promise<Note> {
+  ): Promise<NoteWithImages> {
     const { existingNote, updates, tagIds } =
       await this.prepareNoteUpdate(data);
-    return this.persistNoteUpdate(existingNote, updates, tagIds);
+    const updatedNote = await this.persistNoteUpdate(
+      existingNote,
+      updates,
+      tagIds,
+    );
+    return this.getNoteWithImages(updatedNote);
   }
 
   async updateNoteWithImages(
     data: UpdateNoteWithImagesDTO,
-  ): Promise<Note> {
+  ): Promise<NoteWithImages> {
     if (
       !data ||
       typeof data !== "object" ||
@@ -765,7 +824,12 @@ export class NoteService {
       );
     }
 
-    return this.persistNoteUpdate(existingNote, updates, tagIds);
+    const updatedNote = await this.persistNoteUpdate(
+      existingNote,
+      updates,
+      tagIds,
+    );
+    return this.getNoteWithImages(updatedNote);
   }
 
   // ========================================

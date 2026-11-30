@@ -19,6 +19,11 @@ export interface NoteImageRepository {
   /** Retrieve all images belonging to a note. */
   findByNoteId(noteId: string): Promise<NoteImage[]>;
 
+  /**
+   * Retrieve images belonging to multiple notes, ordered by note image position.
+   */
+  findByNoteIds(noteIds: string[]): Promise<NoteImage[]>;
+
   /** Retrieve all note images. */
   findAll(): Promise<NoteImage[]>;
 

@@ -1,4 +1,4 @@
-import { asc, desc, eq } from "drizzle-orm";
+import { asc, desc, eq, inArray } from "drizzle-orm";
 
 import type { NoteImageRepository } from "@/domain/repositories/note-image.repository";
 import type {
@@ -46,6 +46,18 @@ export class SQLiteNoteImageRepository implements NoteImageRepository {
       .select()
       .from(noteImages)
       .where(eq(noteImages.noteId, noteId))
+      .orderBy(asc(noteImages.position), desc(noteImages.createdAt));
+  }
+
+  async findByNoteIds(noteIds: string[]): Promise<NoteImage[]> {
+    if (noteIds.length === 0) {
+      return [];
+    }
+
+    return this.db
+      .select()
+      .from(noteImages)
+      .where(inArray(noteImages.noteId, noteIds))
       .orderBy(asc(noteImages.position), desc(noteImages.createdAt));
   }
 

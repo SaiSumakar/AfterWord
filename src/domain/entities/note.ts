@@ -1,3 +1,5 @@
+import type { NoteImage } from "./note_image";
+
 export interface Note {
   id: string;
 
@@ -21,6 +23,12 @@ export interface Note {
 
   createdAt: Date;
   updatedAt: Date;
+}
+
+export type NoteImageWithUri = NoteImage & { uri: string };
+
+export interface NoteWithImages extends Note {
+  images: NoteImageWithUri[];
 }
 
 export interface CreateNoteDTO {
