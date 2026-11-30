@@ -1,4 +1,5 @@
 import type { NoteImage } from "./note_image";
+import type { Tag } from "./tag";
 
 export interface Note {
   id: string;
@@ -27,8 +28,9 @@ export interface Note {
 
 export type NoteImageWithUri = NoteImage & { uri: string };
 
-export interface NoteWithImages extends Note {
+export interface NoteWithDetails extends Note {
   images: NoteImageWithUri[];
+  tags: Tag[];
 }
 
 export interface CreateNoteDTO {

@@ -1,4 +1,8 @@
-import type { CreateNoteTagDTO, NoteTag } from "../entities/note_tag";
+import type {
+  CreateNoteTagDTO,
+  NoteTag,
+  NoteTagWithTag,
+} from "../entities/note_tag";
 
 /**
  * Defines the operations available for managing note-tag associations.
@@ -11,6 +15,9 @@ export interface NoteTagRepository {
 
   /** Retrieve all tags associated with a note. */
   findByNoteId(noteId: string): Promise<NoteTag[]>;
+
+  /** Retrieve tag details associated with multiple notes. */
+  findTagsByNoteIds(noteIds: string[]): Promise<NoteTagWithTag[]>;
 
   /** Retrieve all notes associated with a tag. */
   findByTagId(tagId: string): Promise<NoteTag[]>;
