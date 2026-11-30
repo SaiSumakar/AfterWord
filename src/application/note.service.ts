@@ -11,6 +11,8 @@ import type { NoteImage } from "@/domain/entities/note_image";
 import type { BookRepository } from "@/domain/repositories/book.repository";
 import type { NoteRepository } from "@/domain/repositories/note.repository";
 import type { NoteImageRepository } from "@/domain/repositories/note-image.repository";
+import type { NoteTagRepository } from "@/domain/repositories/note-tag.repository";
+import type { TagRepository } from "@/domain/repositories/tag.repository";
 import type { SavedImage } from "@/infrastructure/storage/image-storage.types";
 
 // TO DO
@@ -49,6 +51,8 @@ export class NoteService {
     private readonly bookRepository: BookRepository,
     private readonly noteImageRepository: NoteImageRepository,
     private readonly imageStorage: ImageStorage,
+    private readonly noteTagRepository: NoteTagRepository,
+    private readonly tagRepository: TagRepository,
   ) {}
 
   // ========================================
@@ -88,9 +92,9 @@ export class NoteService {
    * Validate an ID.
    */
   private validateId(
-    id: string,
+    id: unknown,
     fieldName = "ID",
-  ): void {
+  ): asserts id is string {
     if (
       typeof id !== "string" ||
       !id.trim()
@@ -264,6 +268,65 @@ export class NoteService {
     return note;
   }
 
+  private async validateTagIds(tagIds: unknown): Promise<string[]> {
+    if (!Array.isArray(tagIds)) {
+      throw new ValidationError("Tags must be an array.");
+    }
+
+    const normalizedTagIds = new Set<string>();
+    for (const tagId of tagIds) {
+      this.validateId(tagId, "tag ID");
+      normalizedTagIds.add(tagId.trim());
+    }
+
+    for (const tagId of normalizedTagIds) {
+      const tag = await this.executeOperation(
+        () => this.tagRepository.getById(tagId),
+        "retrieve tag",
+      );
+
+      if (!tag) {
+        throw new NotFoundError(
+          `Tag with ID "${tagId}" was not found.`,
+        );
+      }
+    }
+
+    return Array.from(normalizedTagIds);
+  }
+
+  private async syncNoteTags(
+    noteId: string,
+    tagIds: string[],
+  ): Promise<void> {
+    const existingAssociations = await this.executeOperation(
+      () => this.noteTagRepository.findByNoteId(noteId),
+      "retrieve note tags",
+    );
+    const existingTagIds = new Set(
+      existingAssociations.map(({ tagId }) => tagId),
+    );
+    const requestedTagIds = new Set(tagIds);
+
+    for (const tagId of requestedTagIds) {
+      if (existingTagIds.has(tagId)) continue;
+
+      await this.executeOperation(
+        () => this.noteTagRepository.create({ noteId, tagId }),
+        "associate tag with note",
+      );
+    }
+
+    for (const tagId of existingTagIds) {
+      if (requestedTagIds.has(tagId)) continue;
+
+      await this.executeOperation(
+        () => this.noteTagRepository.delete(noteId, tagId),
+        "remove tag from note",
+      );
+    }
+  }
+
   /**
    * Validate that a note's page number is within
    * the total page count of its parent book.
@@ -337,6 +400,11 @@ export class NoteService {
       referenceText,
     );
 
+    const tagIds =
+      data.tags === undefined
+        ? undefined
+        : await this.validateTagIds(data.tags);
+
     // Prepare normalized data
     const normalizedData: CreateNoteDTO = {
       bookId: book.id,
@@ -347,11 +415,38 @@ export class NoteService {
       position,
     };
 
-    // Persist note
-    return this.executeOperation(
+    const note = await this.executeOperation(
       () => this.noteRepository.create(normalizedData),
       "create note",
     );
+
+    if (!tagIds || tagIds.length === 0) {
+      return note;
+    }
+
+    try {
+      for (const tagId of tagIds) {
+        await this.executeOperation(
+          () => this.noteTagRepository.create({ noteId: note.id, tagId }),
+          "associate tag with note",
+        );
+      }
+    } catch (error) {
+      try {
+        await this.executeOperation(
+          () => this.noteRepository.delete(note.id),
+          "roll back note creation",
+        );
+      } catch (cleanupError) {
+        throw new RepositoryError(
+          "Failed to create note tags and roll back the note.",
+          { error, cleanupError },
+        );
+      }
+      throw error;
+    }
+
+    return note;
   }
 
   async createNoteWithImages(
@@ -444,7 +539,11 @@ export class NoteService {
 
   private async prepareNoteUpdate(
     data: UpdateNoteDTO,
-  ): Promise<{ existingNote: Note; updates: UpdateNoteDTO }> {
+  ): Promise<{
+    existingNote: Note;
+    updates: UpdateNoteDTO;
+    tagIds?: string[];
+  }> {
     if (!data || typeof data !== "object") {
       throw new ValidationError(
         "Invalid note update data.",
@@ -508,6 +607,11 @@ export class NoteService {
       book.totalPages,
     );
 
+    const tagIds =
+      data.tags === undefined
+        ? undefined
+        : await this.validateTagIds(data.tags);
+
     // Build partial update object.
     // Do not overwrite fields that were not supplied.
     const updates: UpdateNoteDTO = {
@@ -534,26 +638,33 @@ export class NoteService {
       updates.position = position;
     }
 
-    return { existingNote, updates };
+    return { existingNote, updates, tagIds };
   }
 
   private async persistNoteUpdate(
     existingNote: Note,
     updates: UpdateNoteDTO,
+    tagIds?: string[],
   ): Promise<Note> {
-    if (Object.keys(updates).length === 1) {
-      return existingNote;
+    let updatedNote = existingNote;
+
+    if (Object.keys(updates).length > 1) {
+      const result = await this.executeOperation(
+        () => this.noteRepository.update(updates),
+        "update note",
+      );
+
+      if (!result) {
+        throw new NotFoundError(
+          `Note with ID "${updates.id}" was not found.`,
+        );
+      }
+
+      updatedNote = result;
     }
 
-    const updatedNote = await this.executeOperation(
-      () => this.noteRepository.update(updates),
-      "update note",
-    );
-
-    if (!updatedNote) {
-      throw new NotFoundError(
-        `Note with ID "${updates.id}" was not found.`,
-      );
+    if (tagIds !== undefined) {
+      await this.syncNoteTags(existingNote.id, tagIds);
     }
 
     return updatedNote;
@@ -562,8 +673,9 @@ export class NoteService {
   async updateNote(
     data: UpdateNoteDTO,
   ): Promise<Note> {
-    const { existingNote, updates } = await this.prepareNoteUpdate(data);
-    return this.persistNoteUpdate(existingNote, updates);
+    const { existingNote, updates, tagIds } =
+      await this.prepareNoteUpdate(data);
+    return this.persistNoteUpdate(existingNote, updates, tagIds);
   }
 
   async updateNoteWithImages(
@@ -578,7 +690,8 @@ export class NoteService {
       throw new ValidationError("Invalid note with images update data.");
     }
 
-    const { existingNote, updates } = await this.prepareNoteUpdate(data.note);
+    const { existingNote, updates, tagIds } =
+      await this.prepareNoteUpdate(data.note);
     const currentImages = await this.executeOperation(
       () => this.noteImageRepository.findByNoteId(existingNote.id),
       "retrieve note images",
@@ -654,7 +767,7 @@ export class NoteService {
       );
     }
 
-    return this.persistNoteUpdate(existingNote, updates);
+    return this.persistNoteUpdate(existingNote, updates, tagIds);
   }
 
   // ========================================
