@@ -7,11 +7,11 @@ import type {
   UpdateNoteImageDTO,
 } from "@/domain/entities/note_image";
 
-import { getDatabase } from "../db";
+import { getDatabase, type DatabaseExecutor } from "../db";
 import { noteImages } from "../schema/note-images";
 
 export class SQLiteNoteImageRepository implements NoteImageRepository {
-  private readonly db = getDatabase();
+  constructor(private readonly db: DatabaseExecutor = getDatabase()) {}
 
   async create(data: CreateNoteImageDTO): Promise<NoteImage> {
     const noteImage: NoteImage = {

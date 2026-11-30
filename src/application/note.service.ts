@@ -6,18 +6,13 @@ import type {
   UpdateNoteDTO,
   UpdateNoteWithImagesDTO,
 } from "@/domain/entities/note";
-import type { NoteImage } from "@/domain/entities/note_image";
-
 import type { BookRepository } from "@/domain/repositories/book.repository";
 import type { NoteRepository } from "@/domain/repositories/note.repository";
-import type { NoteImageRepository } from "@/domain/repositories/note-image.repository";
+import type {
+  NoteUnitOfWork,
+  NoteWriteTransaction,
+} from "@/domain/repositories/note-unit-of-work.repository";
 import type { SavedImage } from "@/infrastructure/storage/image-storage.types";
-
-// TO DO
-// 1. create
-// 2. update 
-// 3. delete
-// since notes, tags, and images are connected we need to handle them properly.
 
 import {
   ValidationError,
@@ -47,7 +42,7 @@ export class NoteService {
   constructor(
     private readonly noteRepository: NoteRepository,
     private readonly bookRepository: BookRepository,
-    private readonly noteImageRepository: NoteImageRepository,
+    private readonly noteUnitOfWork: NoteUnitOfWork,
     private readonly imageStorage: ImageStorage,
   ) {}
 
@@ -97,6 +92,118 @@ export class NoteService {
     ) {
       throw new ValidationError(
         `Invalid ${fieldName}.`,
+      );
+    }
+  }
+
+  private normalizeTagIds(tagIds: string[] | undefined): string[] | undefined {
+    if (tagIds === undefined) return undefined;
+    if (!Array.isArray(tagIds)) {
+      throw new ValidationError("Tags must be an array of tag IDs.");
+    }
+
+    return [...new Set(tagIds.map((tagId) => {
+      this.validateId(tagId, "tag ID");
+      return tagId.trim();
+    }))];
+  }
+
+  private async validateTagIds(
+    transaction: NoteWriteTransaction,
+    tagIds: string[],
+  ): Promise<void> {
+    const existingIds = new Set(
+      await transaction.findExistingTagIds(tagIds),
+    );
+    const invalidId = tagIds.find((tagId) => !existingIds.has(tagId));
+
+    if (invalidId) {
+      throw new ValidationError(`Tag with ID "${invalidId}" was not found.`);
+    }
+  }
+
+  private async synchronizeTags(
+    transaction: NoteWriteTransaction,
+    noteId: string,
+    tagIds: string[],
+  ): Promise<void> {
+    const currentTags = await transaction.noteTags.findByNoteId(noteId);
+    const desiredIds = new Set(tagIds);
+    const currentIds = new Set(currentTags.map(({ tagId }) => tagId));
+
+    for (const tagId of tagIds) {
+      if (!currentIds.has(tagId)) {
+        await transaction.noteTags.create({ noteId, tagId });
+      }
+    }
+
+    for (const { tagId } of currentTags) {
+      if (!desiredIds.has(tagId)) {
+        await transaction.noteTags.delete(noteId, tagId);
+      }
+    }
+  }
+
+  private async saveImages(imageUris: string[]): Promise<SavedImage[]> {
+    const savedImages: SavedImage[] = [];
+
+    try {
+      for (const imageUri of imageUris) {
+        savedImages.push(
+          await this.executeOperation(
+            () => this.imageStorage.saveImage(imageUri),
+            "save image",
+          ),
+        );
+      }
+      return savedImages;
+    } catch (error) {
+      await this.cleanupSavedImages(savedImages, error);
+      throw error;
+    }
+  }
+
+  private async cleanupSavedImages(
+    savedImages: SavedImage[],
+    operationError: unknown,
+  ): Promise<void> {
+    const results = await Promise.allSettled(
+      savedImages.map(({ fileName }) =>
+        Promise.resolve().then(() => this.imageStorage.deleteImage(fileName)),
+      ),
+    );
+    const failures = results.flatMap((result, index) =>
+      result.status === "rejected"
+        ? [{ fileName: savedImages[index].fileName, error: result.reason }]
+        : [],
+    );
+
+    if (failures.length > 0) {
+      const fileNames = failures.map(({ fileName }) => `"${fileName}"`).join(", ");
+      throw new RepositoryError(
+        `The database operation failed, and cleanup failed for ${failures.length} newly saved image file(s): ${fileNames}.`,
+        { operationError, failures },
+      );
+    }
+  }
+
+  private async deleteImageFiles(fileNames: string[]): Promise<void> {
+    const results = await Promise.allSettled(
+      fileNames.map((fileName) =>
+        Promise.resolve().then(() => this.imageStorage.deleteImage(fileName)),
+      ),
+    );
+    const failures = results.flatMap((result, index) =>
+      result.status === "rejected"
+        ? [{ fileName: fileNames[index], error: result.reason }]
+        : [],
+    );
+
+    if (failures.length > 0) {
+      const names = failures.map(({ fileName }) => `"${fileName}"`).join(", ");
+      throw new RepositoryError(
+        `Database changes committed, but image file cleanup failed for ${failures.length} file(s): ${names}.`,
+        failures,
       );
     }
   }
@@ -290,7 +397,7 @@ export class NoteService {
   // Create Note
   // ========================================
 
-  async createNote(data: CreateNoteDTO): Promise<Note> {
+  private async prepareNoteCreate(data: CreateNoteDTO): Promise<CreateNoteDTO> {
     if (!data || typeof data !== "object") {
       throw new ValidationError(
         "Invalid note data.",
@@ -311,6 +418,7 @@ export class NoteService {
       data.referenceText,
       "Reference text",
     );
+    const tags = this.normalizeTagIds(data.tags);
 
     // Normalize optional values
     const pageNumber = data.pageNumber ?? null;
@@ -347,11 +455,51 @@ export class NoteService {
       position,
     };
 
-    // Persist note
+    if (tags !== undefined) normalizedData.tags = tags;
+    return normalizedData;
+  }
+
+  private async persistNewNote(
+    data: CreateNoteDTO,
+    savedImages: SavedImage[],
+  ): Promise<Note> {
     return this.executeOperation(
-      () => this.noteRepository.create(normalizedData),
+      () =>
+        this.noteUnitOfWork.transaction(async (transaction) => {
+          const tagIds = data.tags;
+          if (tagIds !== undefined) {
+            await this.validateTagIds(transaction, tagIds);
+          }
+
+          const note = await transaction.notes.create(data);
+          if (tagIds !== undefined) {
+            for (const tagId of tagIds) {
+              await transaction.noteTags.create({ noteId: note.id, tagId });
+            }
+          }
+
+          for (const [position, image] of savedImages.entries()) {
+            await transaction.images.create({
+              noteId: note.id,
+              imageUri: image.uri,
+              fileName: image.fileName,
+              width: image.width,
+              height: image.height,
+              fileSize: image.fileSize,
+              mimeType: image.mimeType,
+              position,
+            });
+          }
+
+          return note;
+        }),
       "create note",
     );
+  }
+
+  async createNote(data: CreateNoteDTO): Promise<Note> {
+    const normalizedData = await this.prepareNoteCreate(data);
+    return this.persistNewNote(normalizedData, []);
   }
 
   async createNoteWithImages(
@@ -365,41 +513,13 @@ export class NoteService {
       throw new ValidationError("Invalid note with images data.");
     }
 
-    const note = await this.createNote(data.note);
-    const savedImages: SavedImage[] = [];
+    const normalizedData = await this.prepareNoteCreate(data.note);
+    const savedImages = await this.saveImages(data.imageUris);
 
     try {
-      for (const [position, imageUri] of data.imageUris.entries()) {
-        const savedImage = await this.executeOperation(
-          () => this.imageStorage.saveImage(imageUri),
-          "save image",
-        );
-        savedImages.push(savedImage);
-
-        await this.executeOperation(
-          () =>
-            this.noteImageRepository.create({
-              noteId: note.id,
-              imageUri: savedImage.uri,
-              fileName: savedImage.fileName,
-              width: savedImage.width,
-              height: savedImage.height,
-              fileSize: savedImage.fileSize,
-              mimeType: savedImage.mimeType,
-              position,
-            }),
-          "create note image",
-        );
-      }
-
-      return note;
+      return await this.persistNewNote(normalizedData, savedImages);
     } catch (error) {
-      await Promise.allSettled([
-        ...savedImages.map(({ fileName }) =>
-          Promise.resolve().then(() => this.imageStorage.deleteImage(fileName)),
-        ),
-        Promise.resolve().then(() => this.noteRepository.delete(note.id)),
-      ]);
+      await this.cleanupSavedImages(savedImages, error);
       throw error;
     }
   }
@@ -477,6 +597,7 @@ export class NoteService {
             "Reference text",
           )
         : existingNote.referenceText;
+    const tags = this.normalizeTagIds(data.tags);
 
     const pageNumber =
       data.pageNumber !== undefined
@@ -533,6 +654,9 @@ export class NoteService {
     if (data.position !== undefined) {
       updates.position = position;
     }
+    if (tags !== undefined) {
+      updates.tags = tags;
+    }
 
     return { existingNote, updates };
   }
@@ -541,22 +665,36 @@ export class NoteService {
     existingNote: Note,
     updates: UpdateNoteDTO,
   ): Promise<Note> {
-    if (Object.keys(updates).length === 1) {
+    if (Object.keys(updates).length === 1 && updates.tags === undefined) {
       return existingNote;
     }
 
-    const updatedNote = await this.executeOperation(
-      () => this.noteRepository.update(updates),
+    return this.executeOperation(
+      () =>
+        this.noteUnitOfWork.transaction(async (transaction) => {
+          if (updates.tags !== undefined) {
+            await this.validateTagIds(transaction, updates.tags);
+          }
+
+          const updatedNote = await transaction.notes.update(updates);
+          if (!updatedNote) {
+            throw new NotFoundError(
+              `Note with ID "${updates.id}" was not found.`,
+            );
+          }
+
+          if (updates.tags !== undefined) {
+            await this.synchronizeTags(
+              transaction,
+              updatedNote.id,
+              updates.tags,
+            );
+          }
+
+          return updatedNote;
+        }),
       "update note",
     );
-
-    if (!updatedNote) {
-      throw new NotFoundError(
-        `Note with ID "${updates.id}" was not found.`,
-      );
-    }
-
-    return updatedNote;
   }
 
   async updateNote(
@@ -579,82 +717,98 @@ export class NoteService {
     }
 
     const { existingNote, updates } = await this.prepareNoteUpdate(data.note);
-    const currentImages = await this.executeOperation(
-      () => this.noteImageRepository.findByNoteId(existingNote.id),
-      "retrieve note images",
-    );
     const retainedImageIds = new Set<string>();
 
     for (const imageId of data.retainedImageIds) {
       this.validateId(imageId, "image ID");
-      const normalizedId = imageId.trim();
-      if (!currentImages.some((image) => image.id === normalizedId)) {
-        throw new ValidationError(
-          `Image with ID "${imageId}" does not belong to this note.`,
-        );
-      }
-      retainedImageIds.add(normalizedId);
+      retainedImageIds.add(imageId.trim());
     }
 
-    const nextPosition =
-      currentImages.reduce(
-        (highest, image) => Math.max(highest, image.position),
-        -1,
-      ) + 1;
-    const createdImages: { savedImage: SavedImage; row?: NoteImage }[] = [];
+    const savedImages = await this.saveImages(data.imageUris);
+    let removedFileNames: string[] = [];
 
+    let updatedNote: Note;
     try {
-      for (const [index, imageUri] of data.imageUris.entries()) {
-        const savedImage = await this.executeOperation(
-          () => this.imageStorage.saveImage(imageUri),
-          "save image",
-        );
-        const createdImage: { savedImage: SavedImage; row?: NoteImage } = {
-          savedImage,
-        };
-        createdImages.push(createdImage);
+      updatedNote = await this.executeOperation(
+        () =>
+          this.noteUnitOfWork.transaction(async (transaction) => {
+            if (updates.tags !== undefined) {
+              await this.validateTagIds(transaction, updates.tags);
+            }
 
-        createdImage.row = await this.executeOperation(
-          () =>
-            this.noteImageRepository.create({
-              noteId: existingNote.id,
-              imageUri: savedImage.uri,
-              fileName: savedImage.fileName,
-              width: savedImage.width,
-              height: savedImage.height,
-              fileSize: savedImage.fileSize,
-              mimeType: savedImage.mimeType,
-              position: nextPosition + index,
-            }),
-          "create note image",
-        );
-      }
-    } catch (error) {
-      await Promise.allSettled(
-        createdImages.map(async ({ savedImage, row }) => {
-          if (row) {
-            await this.noteImageRepository.delete(row.id);
-          }
-          await this.imageStorage.deleteImage(savedImage.fileName);
-        }),
+            const noteInTransaction = await transaction.notes.findById(
+              existingNote.id,
+            );
+            if (!noteInTransaction) {
+              throw new NotFoundError(
+                `Note with ID "${existingNote.id}" was not found.`,
+              );
+            }
+
+            const currentImages = await transaction.images.findByNoteId(
+              existingNote.id,
+            );
+            for (const imageId of retainedImageIds) {
+              if (!currentImages.some((image) => image.id === imageId)) {
+                throw new ValidationError(
+                  `Image with ID "${imageId}" does not belong to this note.`,
+                );
+              }
+            }
+
+            const updated = await transaction.notes.update(updates);
+            if (!updated) {
+              throw new NotFoundError(
+                `Note with ID "${existingNote.id}" was not found.`,
+              );
+            }
+
+            if (updates.tags !== undefined) {
+              await this.synchronizeTags(
+                transaction,
+                updated.id,
+                updates.tags,
+              );
+            }
+
+            const nextPosition =
+              currentImages.reduce(
+                (highest, image) => Math.max(highest, image.position),
+                -1,
+              ) + 1;
+
+            for (const [index, image] of savedImages.entries()) {
+              await transaction.images.create({
+                noteId: existingNote.id,
+                imageUri: image.uri,
+                fileName: image.fileName,
+                width: image.width,
+                height: image.height,
+                fileSize: image.fileSize,
+                mimeType: image.mimeType,
+                position: nextPosition + index,
+              });
+            }
+
+            const removedImages = currentImages.filter(
+              (image) => !retainedImageIds.has(image.id),
+            );
+            for (const image of removedImages) {
+              await transaction.images.delete(image.id);
+            }
+            removedFileNames = removedImages.map(({ fileName }) => fileName);
+
+            return updated;
+          }),
+        "update note with images",
       );
+    } catch (error) {
+      await this.cleanupSavedImages(savedImages, error);
       throw error;
     }
 
-    for (const image of currentImages) {
-      if (retainedImageIds.has(image.id)) continue;
-
-      await this.executeOperation(
-        () => this.noteImageRepository.delete(image.id),
-        "delete note image",
-      );
-      await this.executeOperation(
-        () => this.imageStorage.deleteImage(image.fileName),
-        "delete note image file",
-      );
-    }
-
-    return this.persistNoteUpdate(existingNote, updates);
+    await this.deleteImageFiles(removedFileNames);
+    return updatedNote;
   }
 
   // ========================================
@@ -662,42 +816,25 @@ export class NoteService {
   // ========================================
 
   async deleteNote(id: string): Promise<void> {
-    const note = await this.getExistingNote(id);
-    const images = await this.executeOperation(
-      () => this.noteImageRepository.findByNoteId(note.id),
-      "retrieve note images",
-    );
+    const fileNames = await this.executeOperation(
+      () =>
+        this.noteUnitOfWork.transaction(async (transaction) => {
+          this.validateId(id, "note ID");
+          const noteId = id.trim();
+          const note = await transaction.notes.findById(noteId);
+          if (!note) {
+            throw new NotFoundError(
+              `Note with ID "${noteId}" was not found.`,
+            );
+          }
 
-    await this.executeOperation(
-      () => this.noteRepository.delete(note.id),
+          const images = await transaction.images.findByNoteId(noteId);
+          await transaction.notes.delete(noteId);
+          return images.map(({ fileName }) => fileName);
+        }),
       "delete note",
     );
-
-    if (images.length === 0) return;
-
-    const results = await Promise.allSettled(
-      images.map(({ fileName }) =>
-        this.executeOperation(
-          () => this.imageStorage.deleteImage(fileName),
-          "delete note image file",
-        ),
-      ),
-    );
-    const failedDeletions = results.flatMap((result, index) =>
-      result.status === "rejected"
-        ? [{ fileName: images[index].fileName, error: result.reason }]
-        : [],
-    );
-
-    if (failedDeletions.length > 0) {
-      const fileNames = failedDeletions
-        .map(({ fileName }) => `"${fileName}"`)
-        .join(", ");
-      throw new RepositoryError(
-        `Note was deleted, but image file cleanup failed for ${failedDeletions.length} file(s): ${fileNames}.`,
-        failedDeletions,
-      );
-    }
+    await this.deleteImageFiles(fileNames);
   }
 
   // ========================================

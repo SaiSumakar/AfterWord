@@ -3,11 +3,11 @@ import { eq, desc } from "drizzle-orm";
 import type { NoteRepository } from "@/domain/repositories/note.repository";
 import type { Note, CreateNoteDTO, UpdateNoteDTO } from "@/domain/entities/note";
 
-import { getDatabase } from "../db";
+import { getDatabase, type DatabaseExecutor } from "../db";
 import { notes } from "../schema/notes";
 
 export class SQLiteNoteRepository implements NoteRepository {
-  private readonly db = getDatabase();
+  constructor(private readonly db: DatabaseExecutor = getDatabase()) {}
 
   async create(data: CreateNoteDTO): Promise<Note> {
     const now = new Date();
@@ -56,6 +56,7 @@ export class SQLiteNoteRepository implements NoteRepository {
 
   async update(data: UpdateNoteDTO): Promise<Note | null> {
     const { id, ...updates } = data;
+    delete updates.tags;
 
     if (Object.keys(updates).length === 0) {
       return this.findById(id);

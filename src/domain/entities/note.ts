@@ -32,6 +32,7 @@ export interface CreateNoteDTO {
   referenceText?: string | null;
 
   position?: number;
+  tags?: string[];
 }
 
 export interface CreateNoteWithImagesDTO {
@@ -48,6 +49,7 @@ export interface UpdateNoteDTO {
   referenceText?: string | null;
 
   position?: number;
+  tags?: string[];
 }
 
 export interface UpdateNoteWithImagesDTO {

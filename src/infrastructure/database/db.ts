@@ -1,7 +1,12 @@
 
 import * as SQLite from "expo-sqlite";
-import { drizzle, type ExpoSQLiteDatabase } from "drizzle-orm/expo-sqlite";
-import { migrate } from "drizzle-orm/expo-sqlite/migrator";
+import {
+  drizzle,
+  type ExpoSQLiteAsyncDatabase,
+} from "drizzle-orm/expo-sqlite/async";
+import type { ExpoSQLiteAsyncTransaction } from "drizzle-orm/expo-sqlite/async/session";
+import type { EmptyRelations } from "drizzle-orm/relations";
+import { migrate } from "drizzle-orm/expo-sqlite/async/migrator";
 
 import migrations from "./migrations/migrations";
 
@@ -9,7 +14,10 @@ import migrations from "./migrations/migrations";
 const DATABASE_NAME = "afterword.db";
 
 // Database instance type
-export type Database = ExpoSQLiteDatabase;
+export type Database = ExpoSQLiteAsyncDatabase;
+export type DatabaseExecutor =
+  | Database
+  | ExpoSQLiteAsyncTransaction<EmptyRelations>;
 
 // Singleton database instance
 let db: Database | null = null;

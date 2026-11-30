@@ -3,11 +3,11 @@ import { and, eq } from "drizzle-orm";
 import type { NoteTagRepository } from "@/domain/repositories/note-tag.repository";
 import type { CreateNoteTagDTO, NoteTag } from "@/domain/entities/note_tag";
 
-import { getDatabase } from "../db";
+import { getDatabase, type DatabaseExecutor } from "../db";
 import { noteTags } from "../schema/note-tags";
 
 export class SQLiteNoteTagRepository implements NoteTagRepository {
-  private readonly db = getDatabase();
+  constructor(private readonly db: DatabaseExecutor = getDatabase()) {}
 
   async create(data: CreateNoteTagDTO): Promise<NoteTag> {
     const result = await this.db
