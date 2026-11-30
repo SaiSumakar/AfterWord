@@ -475,7 +475,6 @@ export class NoteService {
           () =>
             this.noteImageRepository.create({
               noteId: note.id,
-              imageUri: savedImage.uri,
               fileName: savedImage.fileName,
               width: savedImage.width,
               height: savedImage.height,
@@ -731,7 +730,6 @@ export class NoteService {
           () =>
             this.noteImageRepository.create({
               noteId: existingNote.id,
-              imageUri: savedImage.uri,
               fileName: savedImage.fileName,
               width: savedImage.width,
               height: savedImage.height,

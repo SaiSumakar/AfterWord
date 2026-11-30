@@ -19,9 +19,6 @@ export const noteImages = sqliteTable(
       .notNull()
       .references(() => notes.id, { onDelete: "cascade" }),
 
-    // Permanent app-managed local file path
-    imageUri: text("image_uri").notNull(),
-
     // UUID-based generated filename
     fileName: text("file_name").notNull(),
 
@@ -49,9 +46,6 @@ export const noteImages = sqliteTable(
   (table) => [
     // Efficiently retrieve images belonging to a note
     index("note_images_note_id_idx").on(table.noteId),
-
-    // Prevent duplicate file paths
-    index("note_images_image_uri_idx").on(table.imageUri),
 
     // Validate image dimensions
     check(

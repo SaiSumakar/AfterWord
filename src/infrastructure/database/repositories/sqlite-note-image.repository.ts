@@ -17,7 +17,6 @@ export class SQLiteNoteImageRepository implements NoteImageRepository {
     const noteImage: NoteImage = {
       id: crypto.randomUUID(),
       noteId: data.noteId,
-      imageUri: data.imageUri,
       fileName: data.fileName,
       width: data.width ?? null,
       height: data.height ?? null,

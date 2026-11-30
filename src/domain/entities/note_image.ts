@@ -1,7 +1,6 @@
 export interface NoteImage {
   id: string;
   noteId: string;
-  imageUri: string;
   fileName: string;
   width: number | null;
   height: number | null;
@@ -13,7 +12,6 @@ export interface NoteImage {
 
 export interface CreateNoteImageDTO {
   noteId: string;
-  imageUri: string;
   fileName: string;
   width?: number | null;
   height?: number | null;
@@ -25,7 +23,6 @@ export interface CreateNoteImageDTO {
 export interface UpdateNoteImageDTO {
   id: string;
   noteId?: string;
-  imageUri?: string;
   fileName?: string;
   width?: number | null;
   height?: number | null;
