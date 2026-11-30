@@ -6,9 +6,15 @@ import {
 } from "expo-router/react-navigation";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect, useState } from "react";
-import { StyleSheet, Text, View, useColorScheme } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useColorScheme,
+} from "react-native";
 
-import { initializeContainer } from "@/di/container";
+import { initializeApp } from "@/application/initialize-app";
 import { darkColors, lightColors } from "@/theme/colors";
 
 void SplashScreen.preventAutoHideAsync().catch((error: unknown) => {
@@ -21,46 +27,73 @@ void SplashScreen.preventAutoHideAsync().catch((error: unknown) => {
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   const colors = colorScheme === "dark" ? darkColors : lightColors;
-  const [isReady, setIsReady] = useState(false);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">(
+    "loading",
+  );
+  const [hasAttemptedInitialization, setHasAttemptedInitialization] =
+    useState(false);
   const [initializationError, setInitializationError] = useState<Error | null>(
     null,
   );
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let isMounted = true;
 
-    const initializeApp = async () => {
+    async function initialize() {
       try {
-        await initializeContainer();
+        await initializeApp();
+        if (isMounted) {
+          setStatus("ready");
+        }
       } catch (error) {
         if (isMounted) {
           setInitializationError(
             error instanceof Error ? error : new Error(String(error)),
           );
+          setStatus("error");
         }
       } finally {
         if (isMounted) {
-          setIsReady(true);
-          try {
-            await SplashScreen.hideAsync();
-          } catch (error) {
-            console.error("Could not hide the splash screen.", error);
-          }
+          setHasAttemptedInitialization(true);
         }
       }
-    };
+    }
 
-    void initializeApp();
+    void initialize();
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [attempt]);
 
-  if (!isReady) {
+  useEffect(() => {
+    if (status !== "loading") {
+      void SplashScreen.hideAsync().catch((error: unknown) => {
+        console.error("Could not hide the splash screen.", error);
+      });
+    }
+  }, [status]);
+
+  if (status === "loading" && !hasAttemptedInitialization) {
     return null;
   }
 
-  if (initializationError) {
+  if (status === "loading") {
+    return (
+      <View
+        style={[
+          styles.errorContainer,
+          { backgroundColor: colors.background },
+        ]}
+      >
+        <Text style={[styles.errorMessage, { color: colors.textSecondary }]}>
+          Retrying startup...
+        </Text>
+      </View>
+    );
+  }
+
+  if (status === "error" && initializationError) {
     return (
       <View
         style={[
@@ -74,6 +107,22 @@ export default function RootLayout() {
         <Text style={[styles.errorMessage, { color: colors.textSecondary }]}>
           {initializationError.message}
         </Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            setInitializationError(null);
+            setStatus("loading");
+            setAttempt((previousAttempt) => previousAttempt + 1);
+          }}
+          style={({ pressed }) => [
+            styles.retryButton,
+            { backgroundColor: pressed ? colors.primaryHover : colors.primary },
+          ]}
+        >
+          <Text style={[styles.retryButtonText, { color: colors.textInverse }]}>
+            Retry
+          </Text>
+        </Pressable>
       </View>
     );
   }
@@ -128,5 +177,16 @@ const styles = StyleSheet.create({
   },
   errorMessage: {
     fontSize: 14,
+  },
+  retryButton: {
+    alignItems: "center",
+    borderRadius: 8,
+    marginTop: 24,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+  },
+  retryButtonText: {
+    fontSize: 16,
+    fontWeight: "600",
   },
 });
