@@ -7,7 +7,19 @@ import {
 } from "@/domain/entities/book";
 
 import type { BookRepository } from "@/domain/repositories/book.repository";
-import { ValidationError, NotFoundError, ConflictError, RepositoryError } from "@/application/errors"
+import type { NoteRepository } from "@/domain/repositories/note.repository";
+import type { NoteImageRepository } from "@/domain/repositories/note-image.repository";
+import type { DeleteImagesResult } from "@/infrastructure/storage/image-storage.types";
+import {
+  ValidationError,
+  NotFoundError,
+  ConflictError,
+  RepositoryError,
+} from "@/application/errors";
+
+interface ImageStorage {
+  deleteImages(fileNames: string[]): Promise<DeleteImagesResult>;
+}
 
 // ==========================================
 // Book Service
@@ -16,6 +28,9 @@ import { ValidationError, NotFoundError, ConflictError, RepositoryError } from "
 export class BookService {
   constructor(
     private readonly bookRepository: BookRepository,
+    private readonly noteRepository: NoteRepository,
+    private readonly noteImageRepository: NoteImageRepository,
+    private readonly imageStorage: ImageStorage,
   ) {}
 
   // ========================================
@@ -420,14 +435,44 @@ export class BookService {
 
   async deleteBook(id: string): Promise<void> {
     this.validateId(id);
+    const bookId = id.trim();
 
     // Make sure the book exists
-    await this.getBookById(id.trim());
+    await this.getBookById(bookId);
+
+    const notes = await this.executeRepository(
+      () => this.noteRepository.findByBookId(bookId),
+      "retrieve book notes",
+    );
+    const images =
+      notes.length === 0
+        ? []
+        : await this.executeRepository(
+            () =>
+              this.noteImageRepository.findByNoteIds(
+                notes.map(({ id: noteId }) => noteId),
+              ),
+            "retrieve book note images",
+          );
+    const fileNames = images.map(({ fileName }) => fileName);
 
     // Delete book
     await this.executeRepository(
-      () => this.bookRepository.delete(id.trim()),
+      () => this.bookRepository.delete(bookId),
       "delete book",
     );
+
+    if (fileNames.length === 0) return;
+
+    const deletionResult = await this.imageStorage.deleteImages(fileNames);
+    if (deletionResult.failed.length > 0) {
+      const failedFileNames = deletionResult.failed
+        .map(({ fileName }) => `"${fileName}"`)
+        .join(", ");
+      throw new RepositoryError(
+        `Book was deleted, but image file cleanup failed for ${deletionResult.failed.length} file(s): ${failedFileNames}.`,
+        deletionResult.failed,
+      );
+    }
   }
 }
