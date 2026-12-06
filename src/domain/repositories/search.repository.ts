@@ -1,0 +1,38 @@
+export interface BookSearchResult {
+  id: string;
+  title: string;
+  authors: string[];
+  coverImageUri: string | null;
+}
+
+export interface NoteSearchResult {
+  id: string;
+  bookId: string;
+  bookTitle: string;
+  title: string | null;
+  pageNumber: number | null;
+  /** Matched text; hits are wrapped in [[ and ]]. */
+  snippet: string;
+}
+
+export interface SearchResults {
+  books: BookSearchResult[];
+  notes: NoteSearchResult[];
+}
+
+/**
+ * Defines the operations available for searching books and notes.
+ *
+ * Implementations belong to the infrastructure layer.
+ */
+export interface SearchRepository {
+  /**
+   * Search books (title, authors) and notes (title, content, reference text).
+   */
+  search(query: string): Promise<SearchResults>;
+
+  /**
+   * Build the search index if it has not been built since the last search migration.
+   */
+  ensureIndex(): Promise<void>;
+}

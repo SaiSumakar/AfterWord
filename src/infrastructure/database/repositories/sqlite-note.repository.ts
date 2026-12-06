@@ -7,6 +7,8 @@ import { getDatabase } from "../db";
 import { notes } from "../schema/notes";
 import { noteTags } from "../schema/note-tags";
 
+import { indexNote } from "./sqlite-search.repository";
+
 export class SQLiteNoteRepository implements NoteRepository {
   private readonly db = getDatabase();
 
@@ -26,6 +28,7 @@ export class SQLiteNoteRepository implements NoteRepository {
     };
 
     await this.db.insert(notes).values(note);
+    await indexNote(this.db, note);
 
     return note;
   }
@@ -80,6 +83,15 @@ export class SQLiteNoteRepository implements NoteRepository {
         updatedAt: new Date(),
       })
       .where(eq(notes.id, id));
+
+    const updated = await this.findById(id);
+
+    if (
+      updated &&
+      ("title" in updates || "content" in updates || "referenceText" in updates)
+    ) {
+      await indexNote(this.db, updated);
+    }
 
     return this.findById(id);
   }

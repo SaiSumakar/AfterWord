@@ -1,12 +1,17 @@
 import { BookService } from "@/application/book.service";
 import { NoteService } from "@/application/note.service";
 import { TagService } from "@/application/tag.service";
+import { SearchService } from "@/application/search.service";
+
 import { initializeDatabase } from "@/infrastructure/database/db";
+
 import { SQLiteBookRepository } from "@/infrastructure/database/repositories/sqlite-book.repository";
 import { SQLiteNoteImageRepository } from "@/infrastructure/database/repositories/sqlite-note-image.repository";
 import { SQLiteNoteRepository } from "@/infrastructure/database/repositories/sqlite-note.repository";
 import { SQLiteNoteTagRepository } from "@/infrastructure/database/repositories/sqlite-note-tag.repository";
 import { SQLiteTagRepository } from "@/infrastructure/database/repositories/sqlite-tag.repository";
+import { SQLiteSearchRepository } from "@/infrastructure/database/repositories/sqlite-search.repository";
+
 import {
   deleteImage,
   deleteImages,
@@ -18,6 +23,7 @@ interface ServiceInstances {
   bookService: BookService;
   noteService: NoteService;
   tagService: TagService;
+  searchService: SearchService;
 }
 
 let services: ServiceInstances | null = null;
@@ -42,6 +48,9 @@ export const container = {
   },
   get tagService(): TagService {
     return getServices().tagService;
+  },
+  get searchService(): SearchService {
+    return getServices().searchService;
   },
 };
 
@@ -78,7 +87,12 @@ export async function initializeContainer(): Promise<typeof container> {
             tagRepository,
           ),
           tagService: new TagService(tagRepository),
+          searchService: new SearchService(new SQLiteSearchRepository()),
         };
+
+        return services.searchService.ensureIndex().catch((error: unknown) => {
+          console.error("Could not build the search index.", error);
+        });
       })
       .catch((error: unknown) => {
         initializationPromise = null;
