@@ -1,10 +1,17 @@
-export interface Setting {
-  key: string;
-  value: string;
-  updatedAt: Date;
-}
+import type { SettingKey } from "../settings/setting-keys";
+import type { SettingValueMap } from "../settings/setting.types";
 
-export interface UpsertSettingDTO {
-  key: string;
-  value: string;
-}
+export type Setting<K extends SettingKey = SettingKey> = {
+  [P in K]: {
+    key: P;
+    value: SettingValueMap[P];
+    updatedAt: Date;
+  };
+}[K];
+
+export type UpsertSettingDTO<K extends SettingKey = SettingKey> = {
+  [P in K]: {
+    key: P;
+    value: SettingValueMap[P];
+  };
+}[K];
