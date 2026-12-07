@@ -20,3 +20,15 @@ export function htmlToPlain(html: string | null): string {
     .replace(/&gt;/g, ">")
     .replace(/&amp;/g, "&");
 }
+
+// A note has one reference_text column. Several quotes share it, split by the
+// ASCII record separator, which cannot be typed on a keyboard.
+const QUOTE_SEPARATOR = "\u001E";
+
+export function joinQuotes(quotes: string[]): string {
+  return quotes.map((quote) => quote.trim()).filter(Boolean).join(QUOTE_SEPARATOR);
+}
+
+export function splitQuotes(referenceText: string | null): string[] {
+  return referenceText ? referenceText.split(QUOTE_SEPARATOR) : [];
+}

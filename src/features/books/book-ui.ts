@@ -1,7 +1,7 @@
 import { Alert } from "react-native";
 
 import type { BookStatus } from "@/domain/entities/book";
-import { deleteImage, getImageUri } from "@/infrastructure/storage/image-storage";
+import { getImageUri } from "@/infrastructure/storage/image-storage";
 
 export const STATUS_LABELS: Record<BookStatus, string> = {
   CURRENTLY_READING: "Reading",
@@ -14,13 +14,9 @@ export function coverUri(cover: string): string {
   return cover.includes("://") ? cover : getImageUri(cover);
 }
 
-export function deleteCover(cover: string | null) {
-  if (cover && !cover.includes("://")) {
-    deleteImage(cover).catch((error) => console.warn("Cover cleanup failed", error));
-  }
-}
-
 export function showError(error: unknown) {
+  // The alert shows the friendly message; the terminal needs the underlying cause.
+  console.warn(error, (error as { cause?: unknown } | null)?.cause);
   Alert.alert(
     "Something went wrong",
     error instanceof Error ? error.message : String(error),

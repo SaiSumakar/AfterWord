@@ -5,7 +5,6 @@ import {
   Manrope_700Bold,
   useFonts,
 } from "@expo-google-fonts/manrope";
-import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
 import { Stack } from "expo-router";
 import {
   DarkTheme,
@@ -15,15 +14,13 @@ import {
 import * as SplashScreen from "expo-splash-screen";
 import * as SystemUI from "expo-system-ui";
 import { useEffect, useState } from "react";
-import { LogBox, StyleSheet, Text, View, useColorScheme } from "react-native";
+import { StyleSheet, Text, View, useColorScheme } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { KeyboardProvider } from "react-native-keyboard-controller";
 
 import { initializeContainer } from "@/di/container";
 import { useSettingsStore } from "@/features/settings/stores/settings.store";
 import { darkColors, lightColors } from "@/theme/colors";
-
-// Raised by @gorhom/bottom-sheet, which passes web-only dependency arrays; harmless.
-LogBox.ignoreLogs(["[Reanimated] Dependencies should only be used on the web"]);
 
 void SplashScreen.preventAutoHideAsync().catch((error: unknown) => {
   console.error(
@@ -31,13 +28,6 @@ void SplashScreen.preventAutoHideAsync().catch((error: unknown) => {
     error,
   );
 });
-
-const editorOptions = {
-  presentation: "transparentModal",
-  animation: "none",
-  contentStyle: { backgroundColor: "transparent" },
-  gestureEnabled: false,
-} as const;
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
@@ -127,6 +117,7 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={styles.root}>
+    <KeyboardProvider>
     <ThemeProvider
       value={{
         ...base,
@@ -140,7 +131,6 @@ export default function RootLayout() {
         },
       }}
     >
-    <BottomSheetModalProvider>
       <Stack
         screenOptions={{
           headerShown: false,
@@ -156,17 +146,16 @@ export default function RootLayout() {
           name="books/scan"
           options={{ headerShown: true, title: "Scan barcode" }}
         />
-        {/* The editor animates itself out of the card it was opened from. */}
-        <Stack.Screen name="notes/create" options={editorOptions} />
-        <Stack.Screen name="notes/[id]" options={editorOptions} />
+        <Stack.Screen name="notes/create" />
+        <Stack.Screen name="notes/[id]" />
         <Stack.Screen
           name="settings"
           options={{ headerShown: true, title: "Settings" }}
         />
         <Stack.Screen name="tags" options={{ headerShown: true, title: "Tags" }} />
       </Stack>
-    </BottomSheetModalProvider>
     </ThemeProvider>
+    </KeyboardProvider>
     </GestureHandlerRootView>
   );
 }

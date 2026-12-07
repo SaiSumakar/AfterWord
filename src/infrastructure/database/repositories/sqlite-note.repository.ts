@@ -1,3 +1,4 @@
+import { randomUUID } from "expo-crypto";
 import { asc, eq, desc } from "drizzle-orm";
 
 import type { NoteRepository } from "@/domain/repositories/note.repository";
@@ -16,7 +17,7 @@ export class SQLiteNoteRepository implements NoteRepository {
     const now = new Date();
 
     const note: Note = {
-      id: crypto.randomUUID(),
+      id: randomUUID(),
       bookId: data.bookId,
       title: data.title ?? null,
       content: data.content ?? null,

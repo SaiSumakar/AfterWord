@@ -17,6 +17,11 @@ export interface BookRepository {
   findById(id: string): Promise<Book | null>;
 
   /**
+   * Find a book by its normalized ISBN.
+   */
+  findByISBN(isbn: string): Promise<Book | null>;
+
+  /**
    * Retrieve all books.
    */
   findAll(): Promise<Book[]>;

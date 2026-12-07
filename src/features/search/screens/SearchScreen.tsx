@@ -38,7 +38,7 @@ export default function SearchScreen() {
     <Screen>
       <Header title="Search" />
       <SearchBar inputRef={input} value={query} onChangeText={setQuery} placeholder="Search books and notes" />
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+      <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.content}>
         {!query.trim() && <EmptyState title="Find a book or a thought" />}
         {none ? <EmptyState title="Nothing found" /> : null}
 
@@ -65,7 +65,7 @@ export default function SearchScreen() {
           <Pressable
             key={note.id}
             accessibilityRole="button"
-            onPress={() => openNote({ current: null }, { id: note.id })}
+            onPress={() => openNote({ id: note.id })}
             style={[styles.note, { backgroundColor: colors.surface }]}
           >
             {/* Matches arrive wrapped in [[ ]], so every odd piece is a hit. */}

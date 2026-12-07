@@ -1,4 +1,3 @@
-import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams, useNavigation, usePreventRemove } from "expo-router";
@@ -8,47 +7,35 @@ import {
   Alert,
   AppState,
   Keyboard,
-  KeyboardAvoidingView,
   Pressable,
   ScrollView,
   StyleSheet,
+  Text,
   TextInput,
-  useWindowDimensions,
   View,
 } from "react-native";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
-import Animated, {
-  interpolate,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from "react-native-reanimated";
+import {
+  KeyboardAvoidingView,
+  KeyboardAwareScrollView,
+  useKeyboardState,
+} from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Sheet, SheetInput, SheetRow, type SheetRef } from "@/components/Sheet";
-import { Chip, IconButton } from "@/components/ui";
+import { Sheet, SheetInput, SheetRow, type SheetRef, openSheet, useSheetOpen } from "@/components/Sheet";
+import { Chip, IconButton, Screen } from "@/components/ui";
 import type { NoteWithDetails } from "@/domain/entities/note";
 import { showError } from "@/features/books/book-ui";
 import { useBooks } from "@/features/books/hooks/useBooks";
 import { useNotes } from "@/features/notes/hooks/useNotes";
 import { useNoteFontSize } from "@/features/settings/stores/settings.store";
 import { useTags } from "@/features/tags/hooks/useTags";
-import { htmlToPlain, textToHtml } from "@/shared/utils/note-text";
+import { htmlToPlain, joinQuotes, splitQuotes, textToHtml } from "@/shared/utils/note-text";
 import { radius } from "@/theme/radius";
 import { spacing } from "@/theme/spacing";
 import { fontFamily } from "@/theme/typography";
 import { useColors } from "@/theme/useColors";
 
-const DURATION = 220;
-
-type Params = {
-  id?: string;
-  bookId?: string;
-  x?: string;
-  y?: string;
-  width?: string;
-  height?: string;
-};
+type Params = { id?: string; bookId?: string };
 
 export default function NoteEditorScreen() {
   const params = useLocalSearchParams<Params>();
@@ -72,13 +59,7 @@ export default function NoteEditorScreen() {
 
   if (!ready) return null;
 
-  return (
-    <GestureHandlerRootView style={styles.flex}>
-      <BottomSheetModalProvider>
-        <Editor params={params} note={held} />
-      </BottomSheetModalProvider>
-    </GestureHandlerRootView>
-  );
+  return <Editor params={params} note={held} />;
 }
 
 type Photo = { id?: string; uri: string };
@@ -89,7 +70,9 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
   const colors = useColors();
   const noteSize = useNoteFontSize();
   const insets = useSafeAreaInsets();
-  const window = useWindowDimensions();
+  // While a sheet is open it owns the keyboard; the editor behind must not move.
+  const sheetOpen = useSheetOpen();
+  const keyboardOpen = useKeyboardState((state) => state.isVisible) && !sheetOpen;
   const navigation = useNavigation();
   const { notes, createNote, createNoteWithImages, updateNoteWithImages, deleteNote } = useNotes();
   const { books } = useBooks();
@@ -106,16 +89,15 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
   });
   const [title, setTitle] = useState(note?.title ?? "");
   const [body, setBody] = useState(htmlToPlain(note?.content ?? null));
-  const [quote, setQuote] = useState(note?.referenceText ?? "");
+  const [quotes, setQuotes] = useState(() => splitQuotes(note?.referenceText ?? null));
   const [page, setPage] = useState(note?.pageNumber?.toString() ?? "");
   const [tagIds, setTagIds] = useState(note?.tags.map((t) => t.id) ?? []);
   const [photos, setPhotos] = useState<Photo[]>(note?.images ?? []);
-  const [showQuote, setShowQuote] = useState(!!note?.referenceText);
   const [showPage, setShowPage] = useState(!!note?.pageNumber);
   const [newTag, setNewTag] = useState("");
   const [persisted, setPersisted] = useState(!!note);
   const [saved, setSaved] = useState(() =>
-    snapshot(title, body, quote, page, tagIds, photos.map((p) => p.uri)),
+    snapshot(title, body, quotes, page, tagIds, photos.map((p) => p.uri)),
   );
 
   const noteId = useRef(note?.id);
@@ -126,49 +108,31 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
   const tagSheet = useRef<SheetRef>(null);
   const photoSheet = useRef<SheetRef>(null);
 
-  // Expand out of the pressed card; collapse back into it on close.
-  const progress = useSharedValue(0);
-  const from = {
-    x: Number(params.x ?? window.width / 2),
-    y: Number(params.y ?? window.height / 2),
-    width: Number(params.width ?? 0),
-    height: Number(params.height ?? 0),
-  };
-  // Scale the whole page rather than resizing it: resizing reflows the body to nothing.
-  const frame = useAnimatedStyle(() => ({
-    opacity: interpolate(progress.value, [0, 0.6], [0, 1], "clamp"),
-    borderRadius: interpolate(progress.value, [0, 1], [radius.lg * 4, 0]),
-    transform: [
-      { translateX: (from.x + from.width / 2 - window.width / 2) * (1 - progress.value) },
-      { translateY: (from.y + from.height / 2 - window.height / 2) * (1 - progress.value) },
-      { scaleX: interpolate(progress.value, [0, 1], [from.width / window.width, 1]) },
-      { scaleY: interpolate(progress.value, [0, 1], [from.height / window.height, 1]) },
-    ],
-  }));
-
   const isNew = !note;
   useEffect(() => {
-    progress.set(withTiming(1, { duration: DURATION }));
     fetchTags().catch(showError);
     if (!isNew) return;
-    const timer = setTimeout(() => bodyRef.current?.focus(), DURATION);
+    const timer = setTimeout(() => bodyRef.current?.focus(), 300); // after the page transition
     return () => clearTimeout(timer);
-  }, [progress, fetchTags, isNew]);
+  }, [fetchTags, isNew]);
 
   /** Writes unsaved changes. Throws if the note cannot be saved as it is. */
   const save = async () => {
-    const current = snapshot(title, body, quote, page, tagIds, photos.map((p) => p.uri));
+    const current = snapshot(title, body, quotes, page, tagIds, photos.map((p) => p.uri));
     if (discarded.current || current === saved) return;
 
-    const hasText = !!(title.trim() || body.trim() || quote.trim());
+    const referenceText = joinQuotes(quotes);
+    const hasText = !!(title.trim() || body.trim() || referenceText);
     // Nothing typed or attached on a new note: leave without creating it.
     if (!noteId.current && !hasText && !photos.length && !tagIds.length && !page) return;
-    if (!hasText) throw new Error("Add a title, some text or a quote to save this note.");
+    if (!hasText && !photos.length) {
+      throw new Error("Add a title, some text, a quote or a photo to save this note.");
+    }
 
     const fields = {
       title,
       content: textToHtml(body),
-      referenceText: quote,
+      referenceText,
       pageNumber: page ? Number(page) : null,
       tags: tagIds,
     };
@@ -186,7 +150,7 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
     noteId.current = result.id;
     setPersisted(true);
     setPhotos(result.images);
-    setSaved(snapshot(title, body, quote, page, tagIds, result.images.map((p) => p.uri)));
+    setSaved(snapshot(title, body, quotes, page, tagIds, result.images.map((p) => p.uri)));
   };
 
   const saveInBackground = useEffectEvent(async () => {
@@ -207,27 +171,30 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
     return () => sub.remove();
   }, []);
 
-  // Every way out (back button, hardware back) saves first, then collapses.
-  usePreventRemove(true, async ({ data }) => {
+  // Leaving with unsaved changes saves first. An untouched note closes like any page.
+  const [leaving, setLeaving] = useState<Parameters<typeof navigation.dispatch>[0] | null>(null);
+  const dirty = snapshot(title, body, quotes, page, tagIds, photos.map((p) => p.uri)) !== saved;
+
+  usePreventRemove(dirty && !leaving, async ({ data }) => {
     if (busy.current) return;
     busy.current = true;
-    const leave = () => {
-      busy.current = true;
-      Keyboard.dismiss();
-      progress.set(withTiming(0, { duration: DURATION }));
-      setTimeout(() => navigation.dispatch(data.action), DURATION);
-    };
+    Keyboard.dismiss();
     try {
       await save();
-      leave();
+      setLeaving(data.action);
     } catch (error) {
-      busy.current = false;
       Alert.alert("Note not saved", error instanceof Error ? error.message : String(error), [
         { text: "Keep editing", style: "cancel" },
-        { text: "Discard changes", style: "destructive", onPress: leave },
+        { text: "Discard changes", style: "destructive", onPress: () => setLeaving(data.action) },
       ]);
+    } finally {
+      busy.current = false;
     }
   });
+  // Runs after the block above has been lifted, so the action is not intercepted twice.
+  useEffect(() => {
+    if (leaving) navigation.dispatch(leaving);
+  }, [leaving, navigation]);
 
   const remove = () =>
     Alert.alert("Delete this note?", "It cannot be undone.", [
@@ -247,8 +214,7 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
       },
     ]);
 
-  const addPhotos = async (source: "camera" | "library") => {
-    photoSheet.current?.dismiss();
+  const pickPhotos = async (source: "camera" | "library") => {
     try {
       if (source === "camera" && !(await ImagePicker.requestCameraPermissionsAsync()).granted) {
         return Alert.alert("Camera access is off", "Allow it in your device settings.");
@@ -268,10 +234,27 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
     }
   };
 
+  const addQuote = () =>
+    // One empty box at a time.
+    setQuotes((list) => (list.at(-1) === "" ? list : [...list, ""]));
+
+  const removeQuote = (index: number) => {
+    const clear = () => setQuotes((list) => list.filter((_, i) => i !== index));
+    if (!quotes[index].trim()) return clear();
+    Alert.alert("Remove this quote?", undefined, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Remove", style: "destructive", onPress: clear },
+    ]);
+  };
+
+  const addPhotos = (source: "camera" | "library") =>
+    photoSheet.current?.dismiss(() => void pickPhotos(source));
+
   const toggleTag = (id: string) =>
     setTagIds((ids) => (ids.includes(id) ? ids.filter((t) => t !== id) : [...ids, id]));
 
   const addTag = async () => {
+    Keyboard.dismiss();
     try {
       const tag = await createTag({ name: newTag });
       toggleTag(tag.id);
@@ -286,11 +269,8 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
   const noteText = { fontSize: noteSize, lineHeight: noteSize * 1.7 };
 
   return (
-    <Animated.View style={[styles.frame, { backgroundColor: colors.background }, frame]}>
-      <KeyboardAvoidingView
-        behavior="padding"
-        style={[styles.flex, { paddingTop: insets.top }]}
-      >
+    <Screen>
+      <KeyboardAvoidingView behavior="padding" automaticOffset enabled={!sheetOpen} style={styles.flex}>
         <View style={styles.bar}>
           <IconButton icon={ArrowLeft} label="Save and close" onPress={() => router.back()} />
           <View style={styles.bookChip}>
@@ -298,13 +278,18 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
             <Chip
               selected
               label={book?.title ?? "Choose book"}
-              onPress={persisted ? undefined : () => bookSheet.current?.present()}
+              onPress={persisted ? undefined : () => openSheet(bookSheet)}
             />
           </View>
           <IconButton icon={Trash2} label="Delete note" onPress={remove} />
         </View>
 
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+        <KeyboardAwareScrollView
+          bottomOffset={120}
+          enabled={!sheetOpen}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.content}
+        >
           {photos.map((photo) => (
             <View key={photo.uri}>
               <Image source={photo.uri} style={styles.photo} contentFit="cover" />
@@ -326,18 +311,27 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
             multiline
             style={[styles.title, text]}
           />
-          {showQuote && (
-            <View style={[styles.quote, { borderColor: colors.primary }]}>
+          {quotes.map((quote, index) => (
+            <View key={index} style={[styles.quote, { borderColor: colors.primary }]}>
               <TextInput
+                autoFocus={!quote}
                 value={quote}
-                onChangeText={setQuote}
+                onChangeText={(value) =>
+                  setQuotes((list) => list.map((q, i) => (i === index ? value : q)))
+                }
                 placeholder="Quote from the book"
                 placeholderTextColor={colors.textTertiary}
                 multiline
-                style={[styles.body, noteText, { color: colors.textSecondary }]}
+                style={[styles.flex, styles.body, noteText, { color: colors.textSecondary }]}
+              />
+              <IconButton
+                icon={X}
+                label="Remove quote"
+                color={colors.textTertiary}
+                onPress={() => removeQuote(index)}
               />
             </View>
-          )}
+          ))}
           <TextInput
             ref={bodyRef}
             value={body}
@@ -349,30 +343,56 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
             textAlignVertical="top"
             style={[styles.body, noteText, styles.bodyArea, text]}
           />
-          <View style={styles.meta}>
-            {showPage && (
-              <TextInput
-                value={page}
-                onChangeText={setPage}
-                placeholder="Page"
-                accessibilityLabel="Page number"
-                placeholderTextColor={colors.textTertiary}
-                keyboardType="number-pad"
-                style={[styles.page, text, { backgroundColor: colors.surfaceSecondary }]}
-              />
-            )}
-            {tags
-              .filter((t) => tagIds.includes(t.id))
-              .map((t) => (
-                <Chip key={t.id} label={t.name} color={t.color} onPress={() => tagSheet.current?.present()} />
-              ))}
-          </View>
-        </ScrollView>
+        </KeyboardAwareScrollView>
 
-        <View style={[styles.bar, styles.toolbar, { borderColor: colors.border, paddingBottom: insets.bottom }]}>
-          <IconButton icon={Quote} label="Add quote" onPress={() => setShowQuote(true)} />
-          <IconButton icon={ImagePlus} label="Add photo" onPress={() => photoSheet.current?.present()} />
-          <IconButton icon={Hash} label="Tags" onPress={() => tagSheet.current?.present()} />
+        {/* Page and tags stay docked above the toolbar. */}
+        {(showPage || tagIds.length > 0) && (
+          <View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={styles.meta}
+            >
+              {showPage && (
+                <View style={[styles.page, { backgroundColor: colors.primaryLight }]}>
+                  <Text style={[styles.pageLabel, { color: colors.primary }]}>p.</Text>
+                  <TextInput
+                    autoFocus={!page}
+                    value={page}
+                    onChangeText={setPage}
+                    placeholder="—"
+                    accessibilityLabel="Page number"
+                    placeholderTextColor={colors.textTertiary}
+                    keyboardType="number-pad"
+                    style={[styles.pageInput, text]}
+                  />
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Remove page number"
+                    hitSlop={10}
+                    onPress={() => {
+                      setPage("");
+                      setShowPage(false);
+                    }}
+                  >
+                    <X size={16} color={colors.textSecondary} />
+                  </Pressable>
+                </View>
+              )}
+              {tags
+                .filter((t) => tagIds.includes(t.id))
+                .map((t) => (
+                  <Chip key={t.id} label={t.name} color={t.color} onPress={() => openSheet(tagSheet)} />
+                ))}
+            </ScrollView>
+          </View>
+        )}
+
+        <View style={[styles.bar, styles.toolbar, { borderColor: colors.border, paddingBottom: keyboardOpen ? 0 : insets.bottom }]}>
+          <IconButton icon={Quote} label="Add quote" onPress={addQuote} />
+          <IconButton icon={ImagePlus} label="Add photo" onPress={() => openSheet(photoSheet)} />
+          <IconButton icon={Hash} label="Tags" onPress={() => openSheet(tagSheet)} />
           <IconButton icon={BookOpen} label="Page number" onPress={() => setShowPage(true)} />
         </View>
       </KeyboardAvoidingView>
@@ -390,7 +410,7 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
           />
         ))}
       </Sheet>
-      <Sheet ref={tagSheet} title="Tags">
+      <Sheet ref={tagSheet} title="Tags" onDismiss={() => setNewTag("")}>
         <SheetInput
           value={newTag}
           onChangeText={setNewTag}
@@ -407,13 +427,12 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
         <SheetRow icon={Camera} label="Take a photo" onPress={() => addPhotos("camera")} />
         <SheetRow icon={Images} label="Choose from gallery" onPress={() => addPhotos("library")} />
       </Sheet>
-    </Animated.View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  frame: { flex: 1, overflow: "hidden" },
   bar: { flexDirection: "row", alignItems: "center", paddingHorizontal: spacing.sm },
   toolbar: { justifyContent: "space-around", borderTopWidth: StyleSheet.hairlineWidth },
   bookChip: { flex: 1, alignItems: "center" },
@@ -430,9 +449,17 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   title: { fontFamily: fontFamily.app.bold, fontSize: 22 },
-  quote: { borderLeftWidth: 3, paddingLeft: spacing.md },
+  quote: { flexDirection: "row", alignItems: "flex-start", borderLeftWidth: 3, paddingLeft: spacing.md },
   body: { fontFamily: fontFamily.reading.regular },
   bodyArea: { minHeight: 200 },
-  meta: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.sm },
-  page: { minWidth: 80, borderRadius: radius.full, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
+  meta: { alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.base, paddingVertical: spacing.sm },
+  page: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.full,
+  },
+  pageLabel: { fontFamily: fontFamily.app.semibold, fontSize: 13 },
+  pageInput: { minWidth: 36, paddingVertical: spacing.xs, fontFamily: fontFamily.app.regular, fontSize: 13 },
 });

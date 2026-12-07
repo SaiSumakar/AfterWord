@@ -1,3 +1,4 @@
+import { randomUUID } from "expo-crypto";
 import { eq, desc } from "drizzle-orm";
 
 import type { BookRepository } from "@/domain/repositories/book.repository";
@@ -16,7 +17,7 @@ export class SQLiteBookRepository implements BookRepository {
     const now = new Date();
 
     const book: Book = {
-      id: crypto.randomUUID(),
+      id: randomUUID(),
 
       title: data.title,
       authors: data.authors,
@@ -48,6 +49,19 @@ export class SQLiteBookRepository implements BookRepository {
       .select()
       .from(books)
       .where(eq(books.id, id))
+      .limit(1);
+
+    return result[0] ?? null;
+  }
+
+  /**
+   * Find a book by its normalized ISBN.
+   */
+  async findByISBN(isbn: string): Promise<Book | null> {
+    const result = await this.db
+      .select()
+      .from(books)
+      .where(eq(books.isbn, isbn))
       .limit(1);
 
     return result[0] ?? null;

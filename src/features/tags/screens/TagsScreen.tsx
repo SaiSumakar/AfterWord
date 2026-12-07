@@ -1,17 +1,16 @@
 import { Plus } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Alert, Keyboard, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
-import { Sheet, SheetInput, type SheetRef } from "@/components/Sheet";
+import { Sheet, SheetInput, type SheetRef, openSheet } from "@/components/Sheet";
 import { AppText, Button } from "@/components/ui";
 import type { Tag } from "@/domain/entities/tag";
 import { showError } from "@/features/books/book-ui";
 import { useTags } from "@/features/tags/hooks/useTags";
 import { radius } from "@/theme/radius";
 import { spacing } from "@/theme/spacing";
+import { TAG_COLORS } from "@/theme/tag_colors";
 import { useColors } from "@/theme/useColors";
-
-const TAG_COLORS = ["#667C68", "#C15C55", "#B88A43", "#6486A2", "#8C6F9E", "#77766F"];
 
 export default function TagsScreen() {
   const colors = useColors();
@@ -29,10 +28,11 @@ export default function TagsScreen() {
     setEditing(tag);
     setName(tag?.name ?? "");
     setColor(tag?.color ?? null);
-    sheet.current?.present();
+    openSheet(sheet);
   };
 
   const save = async () => {
+    Keyboard.dismiss();
     try {
       if (editing) await updateTag(editing.id, { name, color });
       else await createTag({ name, color });
@@ -69,20 +69,30 @@ export default function TagsScreen() {
       </ScrollView>
 
       <Sheet ref={sheet} title={editing ? "Edit tag" : "New tag"}>
-        <SheetInput value={name} onChangeText={setName} placeholder="Tag name" />
+        <SheetInput
+          value={name}
+          onChangeText={setName}
+          placeholder="Tag name"
+          autoFocus={!editing}
+          returnKeyType="done"
+        />
         <View style={styles.colors}>
           {TAG_COLORS.map((value) => (
+            <View key={value} style={styles.swatchCell}>
             <Pressable
-              key={value}
               accessibilityRole="button"
               accessibilityLabel={`Color ${value}`}
               accessibilityState={{ selected: color === value }}
-              onPress={() => setColor(color === value ? null : value)}
+              onPress={() => {
+                Keyboard.dismiss();
+                setColor(color === value ? null : value);
+              }}
               style={[
                 styles.swatch,
                 { backgroundColor: value, borderColor: color === value ? colors.textPrimary : "transparent" },
               ]}
             />
+            </View>
           ))}
         </View>
         <Button title="Save" disabled={!name.trim()} onPress={save} />
@@ -97,6 +107,7 @@ const styles = StyleSheet.create({
   content: { padding: spacing.base, gap: spacing.md },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 44 },
   dot: { width: 12, height: 12, borderRadius: radius.full },
-  colors: { flexDirection: "row", justifyContent: "space-between" },
+  colors: { flexDirection: "row", flexWrap: "wrap", rowGap: spacing.md },
+  swatchCell: { width: "20%", alignItems: "center" }, // five per row
   swatch: { width: 40, height: 40, borderRadius: radius.full, borderWidth: 3 },
 });

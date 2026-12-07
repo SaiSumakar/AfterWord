@@ -1,4 +1,5 @@
 
+import { randomUUID } from "expo-crypto";
 import { eq, asc } from "drizzle-orm";
 
 import { tags } from "@/infrastructure/database/schema/tags";
@@ -48,7 +49,7 @@ export class SQLiteTagRepository implements TagRepository {
     const result = await this.db
       .insert(tags)
       .values({
-        id: crypto.randomUUID(),
+        id: randomUUID(),
         name: input.name.trim(),
         color: input.color ?? null,
         createdAt: now,

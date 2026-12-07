@@ -1,9 +1,9 @@
 import { router, useFocusEffect } from "expo-router";
 import { Plus } from "lucide-react-native";
-import { useCallback, useRef, useState, type ComponentRef } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 
-import { Sheet, SheetRow, type SheetRef } from "@/components/Sheet";
+import { Sheet, SheetRow, type SheetRef, openSheet } from "@/components/Sheet";
 import { Chip, EmptyState, Fab, Header, Screen, SearchBar, TAB_BAR_SPACE } from "@/components/ui";
 import { showError } from "@/features/books/book-ui";
 import { useBooks } from "@/features/books/hooks/useBooks";
@@ -20,7 +20,6 @@ export default function NotesScreen() {
   const [tagId, setTagId] = useState<string | null>(null);
   const [bookId, setBookId] = useState<string | null>(null);
   const [oldestFirst, setOldestFirst] = useState(false);
-  const fab = useRef<ComponentRef<typeof View>>(null);
   const bookSheet = useRef<SheetRef>(null);
 
   useFocusEffect(
@@ -49,7 +48,7 @@ export default function NotesScreen() {
           <Chip
             label={`${(bookId && bookTitles.get(bookId)) || "All books"} ▾`}
             selected={!!bookId}
-            onPress={() => bookSheet.current?.present()}
+            onPress={() => openSheet(bookSheet)}
           />
           {tagsOf(notes).map((tag) => (
             <Chip
@@ -63,7 +62,7 @@ export default function NotesScreen() {
         </ScrollView>
       </View>
 
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+      <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.content}>
         <NoteGrid notes={visible} bookTitles={bookTitles} />
         {visible.length === 0 && !isLoading && (
           <EmptyState
@@ -73,15 +72,12 @@ export default function NotesScreen() {
         )}
       </ScrollView>
 
-      <View ref={fab} collapsable={false} style={styles.fab}>
-        <Fab
-          icon={Plus}
-          label="Add note"
-          bottom={0}
-          // A note needs a book, so an empty library goes to "Add book" first.
-          onPress={() => (books.length ? openNote(fab, {}) : router.push("/books/add"))}
-        />
-      </View>
+      <Fab
+        icon={Plus}
+        label="Add note"
+        // A note needs a book, so an empty library goes to "Add book" first.
+        onPress={() => (books.length ? openNote({}) : router.push("/books/add"))}
+      />
 
       <Sheet ref={bookSheet} title="Filter by book">
         <SheetRow label="All books" selected={!bookId} onPress={() => selectBook(null)} />
@@ -96,5 +92,4 @@ export default function NotesScreen() {
 const styles = StyleSheet.create({
   chips: { gap: spacing.sm, padding: spacing.base },
   content: { paddingBottom: TAB_BAR_SPACE + spacing["5xl"] },
-  fab: { position: "absolute", right: spacing.lg, bottom: TAB_BAR_SPACE, width: 60, height: 60 },
 });

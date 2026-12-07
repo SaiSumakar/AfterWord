@@ -1,10 +1,10 @@
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { ArrowLeft, EllipsisVertical, Pencil, Plus, Trash2 } from "lucide-react-native";
-import { useCallback, useRef, useState, type ComponentRef } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Sheet, SheetRow, type SheetRef } from "@/components/Sheet";
+import { Sheet, SheetRow, type SheetRef, openSheet } from "@/components/Sheet";
 import {
   AppText,
   Chip,
@@ -16,7 +16,7 @@ import {
   SearchBar,
 } from "@/components/ui";
 import { BOOK_STATUSES } from "@/domain/entities/book";
-import { deleteCover, showError, STATUS_LABELS } from "@/features/books/book-ui";
+import { showError, STATUS_LABELS } from "@/features/books/book-ui";
 import { BookCover } from "@/features/books/components/BookCover";
 import { PageSheet } from "@/features/books/components/PageSheet";
 import { ProgressBar } from "@/features/books/components/ProgressBar";
@@ -34,7 +34,6 @@ export default function BookDetailsScreen() {
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState("");
   const [tagId, setTagId] = useState<string | null>(null);
-  const fab = useRef<ComponentRef<typeof View>>(null);
   const statusSheet = useRef<SheetRef>(null);
   const pageSheet = useRef<SheetRef>(null);
   const menuSheet = useRef<SheetRef>(null);
@@ -62,7 +61,6 @@ export default function BookDetailsScreen() {
   }
 
   const confirmDelete = () => {
-    menuSheet.current?.dismiss();
     Alert.alert(
       "Delete this book?",
       `This deletes the book and its ${bookNotes.length} note(s). It cannot be undone.`,
@@ -74,7 +72,6 @@ export default function BookDetailsScreen() {
           onPress: async () => {
             try {
               await deleteBook(id);
-              deleteCover(book.coverImageUri);
               router.back();
             } catch (error) {
               showError(error);
@@ -89,21 +86,21 @@ export default function BookDetailsScreen() {
     <Screen>
       <Header
         left={back}
-        right={<IconButton icon={EllipsisVertical} label="Book options" onPress={() => menuSheet.current?.present()} />}
+        right={<IconButton icon={EllipsisVertical} label="Book options" onPress={() => openSheet(menuSheet)} />}
       />
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+      <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.content}>
         <View style={styles.hero}>
           <BookCover title={book.title} cover={book.coverImageUri} width={100} />
           <View style={styles.info}>
             <AppText variant="sectionTitle">{book.title}</AppText>
             <AppText muted>{book.authors.join(", ")}</AppText>
             <View style={styles.row}>
-              <Chip selected label={`${STATUS_LABELS[book.status]} ▾`} onPress={() => statusSheet.current?.present()} />
+              <Chip selected label={`${STATUS_LABELS[book.status]} ▾`} onPress={() => openSheet(statusSheet)} />
             </View>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Update current page"
-              onPress={() => pageSheet.current?.present()}
+              onPress={() => openSheet(pageSheet)}
             >
               <ProgressBar book={book} />
             </Pressable>
@@ -132,9 +129,7 @@ export default function BookDetailsScreen() {
         )}
       </ScrollView>
 
-      <View ref={fab} collapsable={false} style={[styles.fab, { bottom }]}>
-        <Fab icon={Plus} label="Add note" bottom={0} onPress={() => openNote(fab, { bookId: id })} />
-      </View>
+      <Fab icon={Plus} label="Add note" bottom={bottom} onPress={() => openNote({ bookId: id })} />
 
       <Sheet ref={statusSheet} title="Reading status">
         {BOOK_STATUSES.map((status) => (
@@ -155,11 +150,16 @@ export default function BookDetailsScreen() {
           icon={Pencil}
           label="Edit details"
           onPress={() => {
-            menuSheet.current?.dismiss();
-            router.push({ pathname: "/books/add", params: { id } });
+            menuSheet.current?.dismiss(() =>
+              router.push({ pathname: "/books/add", params: { id } }),
+            );
           }}
         />
-        <SheetRow icon={Trash2} label="Delete book" onPress={confirmDelete} />
+        <SheetRow
+          icon={Trash2}
+          label="Delete book"
+          onPress={() => menuSheet.current?.dismiss(confirmDelete)}
+        />
       </Sheet>
     </Screen>
   );
@@ -171,6 +171,4 @@ const styles = StyleSheet.create({
   info: { flex: 1, gap: spacing.sm },
   row: { flexDirection: "row" },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, paddingHorizontal: spacing.base },
-  // The wrapper gives the expand animation something to measure.
-  fab: { position: "absolute", right: spacing.lg, width: 60, height: 60 },
 });

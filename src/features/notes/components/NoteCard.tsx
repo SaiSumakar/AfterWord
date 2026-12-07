@@ -1,12 +1,11 @@
 import { Image } from "expo-image";
-import { useRef, type ComponentRef } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { AppText, Chip } from "@/components/ui";
 import type { NoteWithDetails } from "@/domain/entities/note";
 import { useNoteFontSize } from "@/features/settings/stores/settings.store";
 import { openNote } from "@/features/notes/open-note";
-import { htmlToPlain } from "@/shared/utils/note-text";
+import { htmlToPlain, splitQuotes } from "@/shared/utils/note-text";
 import { radius } from "@/theme/radius";
 import { spacing } from "@/theme/spacing";
 import { useColors } from "@/theme/useColors";
@@ -22,7 +21,6 @@ export function NoteCard({
   // Cards are previews: one step smaller than the editor.
   const size = useNoteFontSize() - 2;
   const noteText = { fontSize: size, lineHeight: size * 1.5 };
-  const ref = useRef<ComponentRef<typeof View>>(null);
   const body = htmlToPlain(note.content);
   const image = note.images[0];
   const meta = [
@@ -35,9 +33,8 @@ export function NoteCard({
 
   return (
     <Pressable
-      ref={ref}
       accessibilityRole="button"
-      onPress={() => openNote(ref, { id: note.id })}
+      onPress={() => openNote({ id: note.id })}
       style={({ pressed }) => [
         styles.card,
         { backgroundColor: colors.surface, borderColor: colors.border },
@@ -52,13 +49,13 @@ export function NoteCard({
         />
       )}
       {note.title && <AppText variant="cardTitle">{note.title}</AppText>}
-      {note.referenceText && (
-        <View style={[styles.quote, { borderColor: colors.primary }]}>
+      {splitQuotes(note.referenceText).map((quote, index) => (
+        <View key={index} style={[styles.quote, { borderColor: colors.primary }]}>
           <AppText muted numberOfLines={4} style={noteText}>
-            {note.referenceText}
+            {quote}
           </AppText>
         </View>
-      )}
+      ))}
       {body !== "" && (
         <AppText numberOfLines={6} style={noteText}>
           {body}

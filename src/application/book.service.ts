@@ -18,6 +18,7 @@ import {
 } from "@/application/errors";
 
 interface ImageStorage {
+  saveImage(sourceUri: string): Promise<{ fileName: string }>;
   deleteImages(fileNames: string[]): Promise<DeleteImagesResult>;
 }
 
@@ -60,6 +61,31 @@ export class BookService {
         `Failed to ${action}.`,
         error,
       );
+    }
+  }
+
+  /**
+   * Copy a newly picked cover (a temporary local URI) into permanent storage
+   * and return its file name. Anything else is returned unchanged.
+   */
+  private async storeCover(cover: string | null): Promise<string | null> {
+    if (!cover || !/^(file|content):/i.test(cover)) return cover;
+
+    const saved = await this.executeRepository(
+      () => this.imageStorage.saveImage(cover),
+      "save cover image",
+    );
+    return saved.fileName;
+  }
+
+  /** Best effort: a leftover file must not fail an operation that succeeded. */
+  private async discardCover(cover: string | null): Promise<void> {
+    if (!cover || cover.includes(":")) return;
+
+    try {
+      await this.imageStorage.deleteImages([cover]);
+    } catch (error) {
+      console.warn("Cover cleanup failed.", error);
     }
   }
 
@@ -220,23 +246,23 @@ export class BookService {
    * Check whether an ISBN is already assigned
    * to another book.
    */
-  // private async ensureISBNAvailable(
-  //   isbn: string | null,
-  //   excludeBookId?: string,
-  // ): Promise<void> {
-  //   if (!isbn) return;
+  private async ensureISBNAvailable(
+    isbn: string | null,
+    excludeBookId?: string,
+  ): Promise<void> {
+    if (!isbn) return;
 
-  //   const existing = await this.executeRepository(
-  //     () => this.bookRepository.findByISBN(isbn),
-  //     "check ISBN availability",
-  //   );
+    const existing = await this.executeRepository(
+      () => this.bookRepository.findByISBN(isbn),
+      "check ISBN availability",
+    );
 
-  //   if (existing && existing.id !== excludeBookId) {
-  //     throw new ConflictError(
-  //       "A book with this ISBN already exists.",
-  //     );
-  //   }
-  // }
+    if (existing && existing.id !== excludeBookId) {
+      throw new ConflictError(
+        "A book with this ISBN already exists.",
+      );
+    }
+  }
 
   // ========================================
   // Create Book
@@ -281,13 +307,20 @@ export class BookService {
     this.validateStatus(normalizedData.status!);
 
     // Check ISBN uniqueness
-    // await this.ensureISBNAvailable(normalizedData.isbn!);
+    await this.ensureISBNAvailable(normalizedData.isbn!);
 
     // Persist book
-    return this.executeRepository(
-      () => this.bookRepository.create(normalizedData),
-      "create book",
-    );
+    const cover = await this.storeCover(normalizedData.coverImageUri!);
+
+    try {
+      return await this.executeRepository(
+        () => this.bookRepository.create({ ...normalizedData, coverImageUri: cover }),
+        "create book",
+      );
+    } catch (error) {
+      await this.discardCover(cover);
+      throw error;
+    }
   }
 
   // ========================================
@@ -400,31 +433,46 @@ export class BookService {
     );
 
     // Check ISBN uniqueness if ISBN changed
-    // if (
-    //   updates.isbn !== undefined &&
-    //   updates.isbn !== existingBook.isbn
-    // ) {
-    //   await this.ensureISBNAvailable(
-    //     updates.isbn,
-    //     id,
-    //   );
-    // }
-
-    // Persist changes
-    const updatedBook = await this.executeRepository(
-      () =>
-        this.bookRepository.update({
-          id,
-          ...updates,
-        }),
-      "update book",
-    );
-
-    if (!updatedBook) {
-      throw new NotFoundError(
-        `Book with ID "${id}" was not found.`,
+    if (
+      updates.isbn !== undefined &&
+      updates.isbn !== existingBook.isbn
+    ) {
+      await this.ensureISBNAvailable(
+        updates.isbn,
+        id,
       );
     }
+
+    // Persist changes
+    const coverChanged =
+      updates.coverImageUri !== undefined &&
+      updates.coverImageUri !== existingBook.coverImageUri;
+    if (coverChanged) {
+      updates.coverImageUri = await this.storeCover(updates.coverImageUri!);
+    }
+
+    let updatedBook: Book | null;
+    try {
+      updatedBook = await this.executeRepository(
+        () =>
+          this.bookRepository.update({
+            id,
+            ...updates,
+          }),
+        "update book",
+      );
+
+      if (!updatedBook) {
+        throw new NotFoundError(
+          `Book with ID "${id}" was not found.`,
+        );
+      }
+    } catch (error) {
+      if (coverChanged) await this.discardCover(updates.coverImageUri!);
+      throw error;
+    }
+
+    if (coverChanged) await this.discardCover(existingBook.coverImageUri);
 
     return updatedBook;
   }
@@ -438,7 +486,7 @@ export class BookService {
     const bookId = id.trim();
 
     // Make sure the book exists
-    await this.getBookById(bookId);
+    const book = await this.getBookById(bookId);
 
     const notes = await this.executeRepository(
       () => this.noteRepository.findByBookId(bookId),
@@ -461,6 +509,8 @@ export class BookService {
       () => this.bookRepository.delete(bookId),
       "delete book",
     );
+
+    await this.discardCover(book.coverImageUri);
 
     if (fileNames.length === 0) return;
 

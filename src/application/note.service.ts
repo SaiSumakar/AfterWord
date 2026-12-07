@@ -301,14 +301,15 @@ export class NoteService {
     title: string | null,
     content: string | null,
     referenceText: string | null,
+    imageCount: number,
   ): void {
     const hasTitle = Boolean(title);
     const hasContent = this.hasMeaningfulContent(content);
     const hasReference = Boolean(referenceText);
 
-    if (!hasTitle && !hasContent && !hasReference) {
+    if (!hasTitle && !hasContent && !hasReference && imageCount === 0) {
       throw new ValidationError(
-        "A note must contain a title, content, or reference text.",
+        "A note must contain a title, content, reference text, or a photo.",
       );
     }
   }
@@ -439,6 +440,14 @@ export class NoteService {
   // ========================================
 
   async createNote(data: CreateNoteDTO): Promise<NoteWithDetails> {
+    return this.createNoteRecord(data, 0);
+  }
+
+  /** `imageCount` is the number of photos the caller is about to attach. */
+  private async createNoteRecord(
+    data: CreateNoteDTO,
+    imageCount: number,
+  ): Promise<NoteWithDetails> {
     if (!data || typeof data !== "object") {
       throw new ValidationError(
         "Invalid note data.",
@@ -483,6 +492,7 @@ export class NoteService {
       title,
       content,
       referenceText,
+      imageCount,
     );
 
     const tagIds =
@@ -545,7 +555,7 @@ export class NoteService {
       throw new ValidationError("Invalid note with images data.");
     }
 
-    const note = await this.createNote(data.note);
+    const note = await this.createNoteRecord(data.note, data.imageUris.length);
     const savedImages: SavedImage[] = [];
 
     try {
@@ -647,6 +657,7 @@ export class NoteService {
 
   private async prepareNoteUpdate(
     data: UpdateNoteDTO,
+    imageCount?: number,
   ): Promise<{
     existingNote: Note;
     updates: UpdateNoteDTO;
@@ -703,6 +714,14 @@ export class NoteService {
       title,
       content,
       referenceText,
+      // Without a new image list, the note keeps the photos it already has.
+      imageCount ??
+        (
+          await this.executeOperation(
+            () => this.noteImageRepository.findByNoteId(id),
+            "retrieve note images",
+          )
+        ).length,
     );
 
     // Check parent book's page limit
@@ -804,7 +823,10 @@ export class NoteService {
     }
 
     const { existingNote, updates, tagIds } =
-      await this.prepareNoteUpdate(data.note);
+      await this.prepareNoteUpdate(
+        data.note,
+        data.retainedImageIds.length + data.imageUris.length,
+      );
     const currentImages = await this.executeOperation(
       () => this.noteImageRepository.findByNoteId(existingNote.id),
       "retrieve note images",

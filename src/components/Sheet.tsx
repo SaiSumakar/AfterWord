@@ -1,14 +1,41 @@
-import {
-  BottomSheetBackdrop,
-  BottomSheetModal,
-  BottomSheetScrollView,
-  BottomSheetTextInput,
-  type BottomSheetBackdropProps,
-} from "@gorhom/bottom-sheet";
 import { Check, type LucideIcon } from "lucide-react-native";
-import type { ComponentProps, ReactNode, Ref } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ComponentRef,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+} from "react";
+import {
+  Keyboard,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  useWindowDimensions,
+  View,
+  type GestureResponderEvent,
+  type TextInputProps,
+} from "react-native";
+import {
+  KeyboardController,
+  useKeyboardState,
+  useReanimatedKeyboardAnimation,
+} from "react-native-keyboard-controller";
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { create } from "zustand";
 
 import { radius } from "@/theme/radius";
 import { iconSize, inputSize } from "@/theme/sizes";
@@ -18,42 +45,168 @@ import { useColors } from "@/theme/useColors";
 
 import { AppText } from "./ui";
 
-export type SheetRef = BottomSheetModal;
+export type SheetRef = {
+  present: () => void;
+  /** `then` runs once the sheet has fully gone: open pickers, screens or alerts there. */
+  dismiss: (then?: () => void) => void;
+};
 
-const backdrop = (props: BottomSheetBackdropProps) => (
-  <BottomSheetBackdrop {...props} appearsOnIndex={0} disappearsOnIndex={-1} />
-);
+const OPEN_MS = 250;
+const CLOSE_MS = 200;
+
+const useOpenSheets = create(() => ({ count: 0 }));
+
+/** Screens use this to stay still while a sheet is handling the keyboard. */
+export const useSheetOpen = () => useOpenSheets((state) => state.count > 0);
+
+/**
+ * Waits for the keyboard to finish closing before presenting, so the sheet
+ * opens at the bottom instead of being lifted and then dropping.
+ */
+export function openSheet(ref: RefObject<SheetRef | null>) {
+  void KeyboardController.dismiss().then(() => ref.current?.present());
+}
 
 export function Sheet({
   ref,
   title,
   children,
+  onDismiss,
 }: {
   ref: Ref<SheetRef>;
   title: string;
   children: ReactNode;
+  /** Reset unsaved input here. */
+  onDismiss?: () => void;
 }) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  // Only used to cap very tall sheets; movement follows `keyboard` frame by frame.
+  const keyboardHeight = useKeyboardState((state) => (state.isVisible ? state.height : 0));
+  const keyboard = useReanimatedKeyboardAnimation(); // height is negative when open
+  const [open, setOpen] = useState(false);
+  const window = useWindowDimensions();
+
+  // One value drives both: 0 is hidden, 1 is fully open.
+  const progress = useSharedValue(0);
+  const height = useSharedValue(window.height);
+  const closing = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const backdrop = useAnimatedStyle(() => ({ opacity: progress.value }));
+  // A transform only, so nothing is laid out again while things move. The panel's
+  // bottom safe-area padding is allowed to slide behind the keyboard.
+  const slide = useAnimatedStyle(() => ({
+    transform: [
+      {
+        translateY:
+          (1 - progress.value) * height.value +
+          Math.min(keyboard.height.value + insets.bottom, 0),
+      },
+    ],
+  }));
+
+  const show = () => progress.set(withTiming(1, { duration: OPEN_MS, easing: Easing.out(Easing.cubic) }));
+
+  const present = () => {
+    clearTimeout(closing.current);
+    closing.current = undefined;
+    // A new sheet starts moving once it has been measured; a closing one turns back now.
+    if (open) show();
+    else {
+      progress.set(0);
+      setOpen(true);
+    }
+  };
+
+  const dismiss = (then?: () => void) => {
+    if (!open) return then?.();
+    if (closing.current) return;
+    Keyboard.dismiss();
+    progress.set(withTiming(0, { duration: CLOSE_MS, easing: Easing.in(Easing.cubic) }));
+    closing.current = setTimeout(() => {
+      closing.current = undefined;
+      setOpen(false);
+      onDismiss?.();
+      // iOS needs a moment to remove the Modal before anything else can be presented.
+      if (then) setTimeout(then, Platform.OS === "ios" ? 100 : 0);
+    }, CLOSE_MS);
+  };
+  const close = () => dismiss();
+
+  useImperativeHandle(ref, () => ({ present, dismiss }));
+  useEffect(() => () => clearTimeout(closing.current), []);
+
+  useEffect(() => {
+    if (!open) return;
+    useOpenSheets.setState((s) => ({ count: s.count + 1 }));
+    return () => useOpenSheets.setState((s) => ({ count: s.count - 1 }));
+  }, [open]);
+
+  // Drag the handle or title: the sheet follows, then closes or springs back.
+  const start = useSharedValue({ y: 0, time: 0 });
+  const springBack = () => progress.set(withSpring(1, { overshootClamping: true }));
+
+  const onDragEnd = ({ nativeEvent }: GestureResponderEvent) => {
+    const distance = nativeEvent.pageY - start.get().y;
+    const speed = distance / Math.max(nativeEvent.timestamp - start.get().time, 1);
+    if (distance > height.get() / 3 || (distance > 20 && speed > 0.5)) close();
+    else springBack();
+  };
+
   return (
-    <BottomSheetModal
-      ref={ref}
-      backdropComponent={backdrop}
-      backgroundStyle={{ backgroundColor: colors.surface }}
-      handleIndicatorStyle={{ backgroundColor: colors.borderStrong }}
-      keyboardBlurBehavior="restore"
+    <Modal
+      visible={open}
+      transparent
+      animationType="none"
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={close}
     >
-      <BottomSheetScrollView
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[
-          styles.content,
-          { paddingBottom: insets.bottom + spacing.xl },
-        ]}
-      >
-        <AppText variant="sectionTitle">{title}</AppText>
-        {children}
-      </BottomSheetScrollView>
-    </BottomSheetModal>
+      <View style={styles.root}>
+        <Animated.View
+          style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay }, backdrop]}
+        />
+        <Pressable accessibilityLabel="Close" style={styles.flex} onPress={close} />
+        <Animated.View
+          onLayout={(event) => {
+            height.set(event.nativeEvent.layout.height);
+            if (!closing.current) show();
+          }}
+          style={[
+            styles.panel,
+            {
+              backgroundColor: colors.surface,
+              maxHeight: window.height - insets.top - keyboardHeight,
+            },
+            slide,
+          ]}
+        >
+          {/* Continues the sheet downwards, so no gap can show above the keyboard. */}
+          <View style={[styles.skirt, { backgroundColor: colors.surface }]} />
+          <View
+            style={styles.header}
+            onStartShouldSetResponder={() => true}
+            onResponderGrant={({ nativeEvent }) =>
+              start.set({ y: nativeEvent.pageY, time: nativeEvent.timestamp })
+            }
+            onResponderMove={({ nativeEvent }) =>
+              progress.set(1 - Math.max(nativeEvent.pageY - start.get().y, 0) / height.get())
+            }
+            onResponderRelease={onDragEnd}
+            onResponderTerminate={springBack}
+          >
+            <View style={[styles.handle, { backgroundColor: colors.borderStrong }]} />
+            <AppText variant="sectionTitle">{title}</AppText>
+          </View>
+          <ScrollView
+            style={styles.scroll}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.base }]}
+          >
+            {children}
+          </ScrollView>
+        </Animated.View>
+      </View>
+    </Modal>
   );
 }
 
@@ -73,7 +226,10 @@ export function SheetRow({
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      onPress={onPress}
+      onPress={() => {
+        Keyboard.dismiss();
+        onPress();
+      }}
       style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}
     >
       {Icon && <Icon size={iconSize.md} color={colors.textSecondary} />}
@@ -85,11 +241,20 @@ export function SheetRow({
   );
 }
 
-/** Text input that keeps the sheet above the keyboard. */
-export function SheetInput(props: ComponentProps<typeof BottomSheetTextInput>) {
+export function SheetInput({ autoFocus, ...props }: TextInputProps) {
   const colors = useColors();
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
+
+  // The built-in autoFocus often fails to raise the keyboard inside a Modal.
+  useEffect(() => {
+    if (!autoFocus) return;
+    const timer = setTimeout(() => input.current?.focus(), 100); // rises with the sheet
+    return () => clearTimeout(timer);
+  }, [autoFocus]);
+
   return (
-    <BottomSheetTextInput
+    <TextInput
+      ref={input}
       placeholderTextColor={colors.textTertiary}
       style={[
         styles.input,
@@ -102,13 +267,17 @@ export function SheetInput(props: ComponentProps<typeof BottomSheetTextInput>) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { paddingHorizontal: spacing.lg, gap: spacing.sm },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    minHeight: 48,
+  root: { flex: 1, justifyContent: "flex-end" },
+  panel: {
+    borderTopLeftRadius: radius["2xl"],
+    borderTopRightRadius: radius["2xl"],
   },
+  skirt: { position: "absolute", top: "100%", left: 0, right: 0, height: 200 },
+  header: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.md },
+  handle: { alignSelf: "center", width: 36, height: 4, borderRadius: radius.full },
+  scroll: { flexGrow: 0, flexShrink: 1 },
+  content: { paddingHorizontal: spacing.lg, gap: spacing.sm },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 48 },
   input: {
     minHeight: inputSize.md,
     borderRadius: radius.md,

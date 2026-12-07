@@ -1,3 +1,4 @@
+import { randomUUID } from "expo-crypto";
 import { asc, desc, eq, inArray } from "drizzle-orm";
 
 import type { NoteImageRepository } from "@/domain/repositories/note-image.repository";
@@ -15,7 +16,7 @@ export class SQLiteNoteImageRepository implements NoteImageRepository {
 
   async create(data: CreateNoteImageDTO): Promise<NoteImage> {
     const noteImage: NoteImage = {
-      id: crypto.randomUUID(),
+      id: randomUUID(),
       noteId: data.noteId,
       fileName: data.fileName,
       width: data.width ?? null,

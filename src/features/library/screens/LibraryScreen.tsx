@@ -3,7 +3,7 @@ import { Keyboard as KeyboardIcon, LayoutGrid, List, Plus, ScanBarcode } from "l
 import { useCallback, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
-import { Sheet, SheetRow, type SheetRef } from "@/components/Sheet";
+import { Sheet, SheetRow, type SheetRef, openSheet } from "@/components/Sheet";
 import {
   AppText,
   Button,
@@ -43,8 +43,7 @@ export default function LibraryScreen() {
   );
 
   const add = (pathname: "/books/add" | "/books/scan") => {
-    addSheet.current?.dismiss();
-    router.push(pathname);
+    addSheet.current?.dismiss(() => router.push(pathname));
   };
 
   return (
@@ -80,6 +79,7 @@ export default function LibraryScreen() {
 
       <ScrollView
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         contentContainerStyle={styles.content}
       >
         {visible.length === 0 && !isLoading && (
@@ -88,7 +88,7 @@ export default function LibraryScreen() {
             message={books.length ? "Try another search or filter." : undefined}
           >
             {!books.length && (
-              <Button title="Add your first book" onPress={() => addSheet.current?.present()} />
+              <Button title="Add your first book" onPress={() => openSheet(addSheet)} />
             )}
           </EmptyState>
         )}
@@ -120,7 +120,7 @@ export default function LibraryScreen() {
         </View>
       </ScrollView>
 
-      <Fab icon={Plus} label="Add book" onPress={() => addSheet.current?.present()} />
+      <Fab icon={Plus} label="Add book" onPress={() => openSheet(addSheet)} />
       <Sheet ref={addSheet} title="Add a book">
         <SheetRow icon={ScanBarcode} label="Scan ISBN barcode" onPress={() => add("/books/scan")} />
         <SheetRow icon={KeyboardIcon} label="Enter manually" onPress={() => add("/books/add")} />

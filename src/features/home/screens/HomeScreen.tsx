@@ -1,9 +1,9 @@
 import { router, useFocusEffect } from "expo-router";
 import { Plus, Settings } from "lucide-react-native";
-import { useCallback, useRef, useState, type ComponentRef } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
-import { type SheetRef } from "@/components/Sheet";
+import { type SheetRef, openSheet } from "@/components/Sheet";
 import { AppText, Button, EmptyState, Header, IconButton, Screen, TAB_BAR_SPACE } from "@/components/ui";
 import type { Book } from "@/domain/entities/book";
 import { showError } from "@/features/books/book-ui";
@@ -88,18 +88,18 @@ export default function HomeScreen() {
           )}
           {!hero && waiting.length > 0 && <Shelf books={waiting} />}
 
-          {recentNotes.length > 0 && (
-            <Section title="Recent notes" flush>
-              <NoteGrid
-                notes={recentNotes.slice(0, 4)}
-                bookTitles={new Map(books.map((b) => [b.id, b.title]))}
-              />
-            </Section>
-          )}
-
           {books.length > 0 && (
             <Section title="Recently added" flush>
               <Shelf books={books.slice(0, 10)} />
+            </Section>
+          )}
+
+          {recentNotes.length > 0 && (
+            <Section title="Recent notes" flush>
+              <NoteGrid
+                notes={recentNotes.slice(0, 5)}
+                bookTitles={new Map(books.map((b) => [b.id, b.title]))}
+              />
             </Section>
           )}
         </ScrollView>
@@ -138,7 +138,6 @@ function Shelf({ books }: { books: Book[] }) {
 
 function Hero({ book }: { book: Book }) {
   const colors = useColors();
-  const addRef = useRef<ComponentRef<typeof View>>(null);
   const pageSheet = useRef<SheetRef>(null);
   return (
     <View style={[styles.hero, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -156,20 +155,17 @@ function Hero({ book }: { book: Book }) {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Update current page"
-        onPress={() => pageSheet.current?.present()}
+        onPress={() => openSheet(pageSheet)}
       >
         <ProgressBar book={book} />
       </Pressable>
-      <View ref={addRef} collapsable={false}>
-        <Button icon={Plus} title="Add a thought" onPress={() => openNote(addRef, { bookId: book.id })} />
-      </View>
+      <Button icon={Plus} title="Add a thought" onPress={() => openNote({ bookId: book.id })} />
       <PageSheet ref={pageSheet} book={book} onDone={() => pageSheet.current?.dismiss()} />
     </View>
   );
 }
 
 function OtherBook({ book }: { book: Book }) {
-  const addRef = useRef<ComponentRef<typeof View>>(null);
   return (
     <View style={styles.otherRow}>
       <Pressable accessibilityRole="button" onPress={() => openBook(book.id)} style={[styles.otherRow, styles.flex]}>
@@ -179,9 +175,7 @@ function OtherBook({ book }: { book: Book }) {
           <ProgressBar book={book} />
         </View>
       </Pressable>
-      <View ref={addRef} collapsable={false}>
-        <IconButton icon={Plus} label={`Add note to ${book.title}`} onPress={() => openNote(addRef, { bookId: book.id })} />
-      </View>
+      <IconButton icon={Plus} label={`Add note to ${book.title}`} onPress={() => openNote({ bookId: book.id })} />
     </View>
   );
 }

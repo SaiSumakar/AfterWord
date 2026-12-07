@@ -1,4 +1,5 @@
 import { useState, type Ref } from "react";
+import { Keyboard } from "react-native";
 
 import { Sheet, SheetInput, type SheetRef } from "@/components/Sheet";
 import { Button } from "@/components/ui";
@@ -19,19 +20,21 @@ export function PageSheet({
   const [page, setPage] = useState<string | null>(null);
 
   const save = () => {
+    Keyboard.dismiss();
     onDone();
     if (page) updateBook({ id: book.id, currentPage: Number(page) }).catch(showError);
-    setPage(null);
   };
 
   return (
-    <Sheet ref={ref} title="Current page">
+    <Sheet ref={ref} title="Current page" onDismiss={() => setPage(null)}>
       <SheetInput
         keyboardType="number-pad"
         accessibilityLabel="Current page"
         value={page ?? String(book.currentPage)}
         onChangeText={setPage}
         selectTextOnFocus
+        autoFocus
+        onSubmitEditing={save}
       />
       <Button title="Save" onPress={save} />
     </Sheet>
