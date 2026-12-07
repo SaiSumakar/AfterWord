@@ -5,7 +5,8 @@ import type { Book } from "@/domain/entities/book";
 import { radius } from "@/theme/radius";
 import { useColors } from "@/theme/useColors";
 
-export function ProgressBar({ book }: { book: Book }) {
+/** `compact` drops the page label, for small covers; `right` is shown opposite it. */
+export function ProgressBar({ book, compact, right }: { book: Book; compact?: boolean; right?: string }) {
   const colors = useColors();
   const { currentPage, totalPages } = book;
   return (
@@ -23,15 +24,26 @@ export function ProgressBar({ book }: { book: Book }) {
           />
         </View>
       )}
-      <AppText variant="bodySmall" muted>
-        {totalPages ? `Page ${currentPage} of ${totalPages}` : `Page ${currentPage}`}
-      </AppText>
+      {!compact && (
+        <View style={styles.labels}>
+          <AppText variant="bodySmall" muted>
+            {totalPages ? `Page ${currentPage} of ${totalPages}` : `Page ${currentPage}`}
+          </AppText>
+          {!!right && (
+            <AppText variant="bodySmall" muted numberOfLines={1} style={styles.right}>
+              {right}
+            </AppText>
+          )}
+        </View>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: { gap: 4 },
+  labels: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
+  right: { flexShrink: 1, textAlign: "right" },
   track: { height: 6, borderRadius: radius.full, overflow: "hidden" },
   fill: { height: "100%" },
 });

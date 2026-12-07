@@ -1,52 +1,71 @@
 import { router } from "expo-router";
 import { Plus } from "lucide-react-native";
 import { useRef } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 
 import { type SheetRef, openSheet } from "@/components/Sheet";
-import { AppText, Button, EmptyState, Header, IconButton, Screen, SettingsButton, TAB_BAR_SPACE } from "@/components/ui";
+import { AppText, Button, EmptyState, Header, Screen, SettingsButton, TAB_BAR_SPACE } from "@/components/ui";
 import type { Book } from "@/domain/entities/book";
+import type { NoteWithDetails } from "@/domain/entities/note";
 import { BookCover } from "@/features/books/components/BookCover";
 import { PageSheet } from "@/features/books/components/PageSheet";
 import { ProgressBar } from "@/features/books/components/ProgressBar";
 import { useBooks } from "@/features/books/hooks/useBooks";
 import { openScanner } from "@/features/books/open-scanner";
-import { NoteGrid } from "@/features/notes/components/NoteGrid";
+import { ago, pickDailyNotes } from "@/features/home/daily-notes";
 import { useNotes } from "@/features/notes/hooks/useNotes";
 import { openNote } from "@/features/notes/open-note";
+import { useNoteFontSize } from "@/features/settings/stores/settings.store";
+import { htmlToPlain, splitQuotes } from "@/shared/utils/note-text";
 import { radius } from "@/theme/radius";
 import { spacing } from "@/theme/spacing";
+import { fontFamily } from "@/theme/typography";
 import { useColors } from "@/theme/useColors";
 
 const openBook = (id: string) => router.push({ pathname: "/books/[id]", params: { id } });
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 function greeting() {
   const hour = new Date().getHours();
   return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 }
 
+/** Today's picks, with the text each card shows: the first quote, else the note's own words. */
+function dailyNotes(notes: NoteWithDetails[]) {
+  const withText = notes
+    .map((note) => {
+      const quote = splitQuotes(note.referenceText)[0];
+      return { note, bookId: note.bookId, createdAt: note.createdAt, quote: !!quote, text: quote ?? htmlToPlain(note.content).trim() };
+    })
+    .filter(({ text }) => text);
+  return pickDailyNotes(withText);
+}
+
 export default function HomeScreen() {
   const { books } = useBooks();
   const { notes } = useNotes();
 
-  const recentNotes = [...notes].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  // The newest note's date for each book.
+  const lastNote = new Map<string, Date>();
+  for (const note of notes) {
+    const seen = lastNote.get(note.bookId);
+    if (!seen || note.createdAt > seen) lastNote.set(note.bookId, note.createdAt);
+  }
   // "Most recently active": the later of the book's last edit and its newest note.
-  const activity = (book: Book) =>
-    Math.max(
-      book.updatedAt.getTime(),
-      recentNotes.find((n) => n.bookId === book.id)?.createdAt.getTime() ?? 0,
-    );
+  const activity = (book: Book) => Math.max(book.updatedAt.getTime(), lastNote.get(book.id)?.getTime() ?? 0);
   const [hero, ...others] = books
     .filter((b) => b.status === "CURRENTLY_READING")
     .sort((a, b) => activity(b) - activity(a));
   const waiting = books.filter((b) => b.status === "WANT_TO_READ");
+  const finished = books.filter((b) => b.status === "FINISHED").length;
+  const daily = dailyNotes(notes);
 
   return (
     <Screen>
-      <Header
-        title={greeting()}
-        right={<SettingsButton />}
-      />
+      <Header title={greeting()} right={<SettingsButton />} />
+      <AppText muted style={styles.date}>
+        {new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
+      </AppText>
       <ScrollView contentContainerStyle={styles.content}>
         {books.length === 0 && (
           <EmptyState title="Add your first book" message="Then keep every thought you have while reading it.">
@@ -55,52 +74,45 @@ export default function HomeScreen() {
           </EmptyState>
         )}
 
-        {hero && <Hero book={hero} />}
+        {hero && <Hero book={hero} lastNote={lastNote.get(hero.id)} />}
 
         {others.length > 0 && (
           <Section title="Also reading">
-            {others.map((book) => (
-              <OtherBook key={book.id} book={book} />
-            ))}
+            <Shelf books={others} progress />
+          </Section>
+        )}
+
+        {daily.length > 0 && (
+          <Section title="From your notes">
+            <NoteCards picks={daily} books={books} />
           </Section>
         )}
 
         {!hero && waiting.length > 0 && (
-          <EmptyState
-            title="Your next read?"
-            message={`You have ${waiting.length} book(s) waiting on your shelf. Tap one when you are ready.`}
-          />
+          <Section title="Up next">
+            <Shelf books={waiting} />
+          </Section>
         )}
         {!hero && !waiting.length && books.length > 0 && (
-          <EmptyState title={`You've finished ${books.length} book(s)`} message="Ready for the next one?">
+          <EmptyState title={`You've finished ${plural(finished, "book")}`} message="Ready for the next one?">
             <Button title="Add a book" onPress={() => router.push("/books/add")} />
           </EmptyState>
         )}
-        {!hero && waiting.length > 0 && <Shelf books={waiting} />}
 
         {books.length > 0 && (
-          <Section title="Recently added" flush>
-            <Shelf books={books.slice(0, 10)} />
-          </Section>
-        )}
-
-        {recentNotes.length > 0 && (
-          <Section title="Recent notes" flush>
-            <NoteGrid
-              notes={recentNotes.slice(0, 5)}
-              bookTitles={new Map(books.map((b) => [b.id, b.title]))}
-            />
-          </Section>
+          <AppText variant="caption" muted style={styles.summary}>
+            {[plural(books.length, "book"), `${finished} finished`, plural(notes.length, "note")].join(" · ")}
+          </AppText>
         )}
       </ScrollView>
     </Screen>
   );
 }
 
-function Section({ title, flush, children }: { title: string; flush?: boolean; children: React.ReactNode }) {
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <View style={[styles.section, !flush && styles.inset]}>
-      <AppText variant="cardTitle" style={flush && styles.inset}>
+    <View style={styles.section}>
+      <AppText variant="cardTitle" style={styles.inset}>
         {title}
       </AppText>
       {children}
@@ -108,7 +120,7 @@ function Section({ title, flush, children }: { title: string; flush?: boolean; c
   );
 }
 
-function Shelf({ books }: { books: Book[] }) {
+function Shelf({ books, progress }: { books: Book[]; progress?: boolean }) {
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.shelf}>
       {books.map((book) => (
@@ -120,16 +132,20 @@ function Shelf({ books }: { books: Book[] }) {
           style={({ pressed }) => [styles.shelfItem, pressed && styles.pressed]}
         >
           <BookCover title={book.title} cover={book.coverImageUri} width="100%" />
-          <AppText variant="caption" muted numberOfLines={1}>
-            {book.title}
-          </AppText>
+          {progress ? (
+            <ProgressBar book={book} compact />
+          ) : (
+            <AppText variant="caption" muted numberOfLines={1}>
+              {book.title}
+            </AppText>
+          )}
         </Pressable>
       ))}
     </ScrollView>
   );
 }
 
-function Hero({ book }: { book: Book }) {
+function Hero({ book, lastNote }: { book: Book; lastNote?: Date }) {
   const colors = useColors();
   const pageSheet = useRef<SheetRef>(null);
   return (
@@ -151,7 +167,7 @@ function Hero({ book }: { book: Book }) {
         onPress={() => openSheet(pageSheet)}
         style={({ pressed }) => pressed && styles.pressed}
       >
-        <ProgressBar book={book} />
+        <ProgressBar book={book} right={lastNote && `last note ${ago(lastNote)}`} />
       </Pressable>
       <Button icon={Plus} title="Add a thought" onPress={() => openNote({ bookId: book.id })} />
       <PageSheet ref={pageSheet} book={book} onDone={(then) => pageSheet.current?.dismiss(then)} />
@@ -159,29 +175,72 @@ function Hero({ book }: { book: Book }) {
   );
 }
 
-function OtherBook({ book }: { book: Book }) {
+function NoteCards({ picks, books }: { picks: ReturnType<typeof dailyNotes>; books: Book[] }) {
+  const colors = useColors();
+  const size = useNoteFontSize();
+  const window = useWindowDimensions();
+  // The next card peeks in, so it is clear there is more to swipe to.
+  const width = picks.length > 1 ? window.width * 0.85 : window.width - spacing.base * 2;
   return (
-    <View style={styles.otherRow}>
-      <Pressable accessibilityRole="button" onPress={() => openBook(book.id)} style={({ pressed }) => [styles.otherRow, styles.flex, pressed && styles.pressed]}>
-        <BookCover title={book.title} cover={book.coverImageUri} width={48} />
-        <View style={styles.flex}>
-          <AppText numberOfLines={1}>{book.title}</AppText>
-          <ProgressBar book={book} />
-        </View>
-      </Pressable>
-      <IconButton icon={Plus} label={`Add note to ${book.title}`} onPress={() => openNote({ bookId: book.id })} />
-    </View>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      snapToInterval={width + spacing.md}
+      decelerationRate="fast"
+      contentContainerStyle={styles.shelf}
+    >
+      {picks.map(({ note, quote, text }) => {
+        const book = books.find((b) => b.id === note.bookId);
+        return (
+          <Pressable
+            key={note.id}
+            accessibilityRole="button"
+            accessibilityHint="Opens the note"
+            onPress={() => openNote({ id: note.id })}
+            style={({ pressed }) => [
+              styles.card,
+              { width, backgroundColor: colors.surface, borderColor: colors.border },
+              pressed && styles.pressed,
+            ]}
+          >
+            <View style={styles.cardText}>
+              {quote && (
+                <AppText style={[styles.mark, { color: colors.primary }]} accessible={false}>
+                  {"“"}
+                </AppText>
+              )}
+              <AppText
+                numberOfLines={5}
+                style={[{ fontSize: size, lineHeight: size * 1.6 }, quote && { fontFamily: fontFamily.reading.regular }]}
+              >
+                {text}
+              </AppText>
+            </View>
+            <View style={styles.cardFooter}>
+              {book && <BookCover title="" cover={book.coverImageUri} width={22} />}
+              <AppText variant="caption" muted numberOfLines={1} style={styles.flex}>
+                {[book?.title, note.pageNumber && `p. ${note.pageNumber}`].filter(Boolean).join(" · ")}
+              </AppText>
+              <AppText variant="caption" muted>
+                {ago(note.createdAt)}
+              </AppText>
+            </View>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   pressed: { opacity: 0.6 },
+  date: { paddingHorizontal: spacing.base, marginTop: -spacing.sm, marginBottom: spacing.base },
   content: { gap: spacing.xl, paddingBottom: TAB_BAR_SPACE },
   inset: { marginHorizontal: spacing.base },
   section: { gap: spacing.md },
   shelf: { gap: spacing.md, paddingHorizontal: spacing.base },
-  shelfItem: { width: 80, gap: spacing.xs },
+  shelfItem: { width: 72, gap: spacing.xs },
   hero: {
     marginHorizontal: spacing.base,
     padding: spacing.base,
@@ -190,5 +249,15 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   heroRow: { flexDirection: "row", gap: spacing.base },
-  otherRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  card: {
+    padding: spacing.base,
+    gap: spacing.md,
+    justifyContent: "space-between",
+    borderRadius: radius.xl,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  cardText: { gap: spacing.xs },
+  mark: { fontFamily: fontFamily.reading.regular, fontSize: 40, lineHeight: 40, marginBottom: -spacing.md },
+  cardFooter: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  summary: { textAlign: "center", marginTop: spacing.base },
 });
