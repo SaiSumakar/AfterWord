@@ -95,6 +95,7 @@ export default function BookDetailsScreen() {
               accessibilityRole="button"
               accessibilityLabel="Update current page"
               onPress={() => openSheet(pageSheet)}
+              style={({ pressed }) => pressed && styles.pressed}
             >
               <ProgressBar book={book} />
             </Pressable>
@@ -138,7 +139,7 @@ export default function BookDetailsScreen() {
           />
         ))}
       </Sheet>
-      <PageSheet ref={pageSheet} book={book} onDone={() => pageSheet.current?.dismiss()} />
+      <PageSheet ref={pageSheet} book={book} onDone={(then) => pageSheet.current?.dismiss(then)} />
       <Sheet ref={menuSheet} title={book.title}>
         <SheetRow
           icon={Pencil}
@@ -161,6 +162,7 @@ export default function BookDetailsScreen() {
 
 const styles = StyleSheet.create({
   content: { gap: spacing.md, paddingBottom: 120 },
+  pressed: { opacity: 0.6 },
   hero: { flexDirection: "row", gap: spacing.base, paddingHorizontal: spacing.base },
   info: { flex: 1, gap: spacing.sm },
   row: { flexDirection: "row" },

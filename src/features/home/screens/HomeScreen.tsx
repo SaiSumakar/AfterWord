@@ -117,7 +117,7 @@ function Shelf({ books }: { books: Book[] }) {
           accessibilityRole="button"
           accessibilityLabel={book.title}
           onPress={() => openBook(book.id)}
-          style={styles.shelfItem}
+          style={({ pressed }) => [styles.shelfItem, pressed && styles.pressed]}
         >
           <BookCover title={book.title} cover={book.coverImageUri} width="100%" />
           <AppText variant="caption" muted numberOfLines={1}>
@@ -134,7 +134,7 @@ function Hero({ book }: { book: Book }) {
   const pageSheet = useRef<SheetRef>(null);
   return (
     <View style={[styles.hero, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <Pressable accessibilityRole="button" onPress={() => openBook(book.id)} style={styles.heroRow}>
+      <Pressable accessibilityRole="button" onPress={() => openBook(book.id)} style={({ pressed }) => [styles.heroRow, pressed && styles.pressed]}>
         <BookCover title={book.title} cover={book.coverImageUri} width={90} />
         <View style={styles.flex}>
           <AppText variant="sectionTitle" numberOfLines={3}>
@@ -149,11 +149,12 @@ function Hero({ book }: { book: Book }) {
         accessibilityRole="button"
         accessibilityLabel="Update current page"
         onPress={() => openSheet(pageSheet)}
+        style={({ pressed }) => pressed && styles.pressed}
       >
         <ProgressBar book={book} />
       </Pressable>
       <Button icon={Plus} title="Add a thought" onPress={() => openNote({ bookId: book.id })} />
-      <PageSheet ref={pageSheet} book={book} onDone={() => pageSheet.current?.dismiss()} />
+      <PageSheet ref={pageSheet} book={book} onDone={(then) => pageSheet.current?.dismiss(then)} />
     </View>
   );
 }
@@ -161,7 +162,7 @@ function Hero({ book }: { book: Book }) {
 function OtherBook({ book }: { book: Book }) {
   return (
     <View style={styles.otherRow}>
-      <Pressable accessibilityRole="button" onPress={() => openBook(book.id)} style={[styles.otherRow, styles.flex]}>
+      <Pressable accessibilityRole="button" onPress={() => openBook(book.id)} style={({ pressed }) => [styles.otherRow, styles.flex, pressed && styles.pressed]}>
         <BookCover title={book.title} cover={book.coverImageUri} width={48} />
         <View style={styles.flex}>
           <AppText numberOfLines={1}>{book.title}</AppText>
@@ -175,6 +176,7 @@ function OtherBook({ book }: { book: Book }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  pressed: { opacity: 0.6 },
   content: { gap: spacing.xl, paddingBottom: TAB_BAR_SPACE },
   inset: { marginHorizontal: spacing.base },
   section: { gap: spacing.md },

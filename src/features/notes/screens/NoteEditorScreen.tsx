@@ -26,6 +26,7 @@ import { Chip, IconButton, Screen } from "@/components/ui";
 import type { NoteWithDetails } from "@/domain/entities/note";
 import { showError } from "@/features/books/book-ui";
 import { useBooks } from "@/features/books/hooks/useBooks";
+import { PhotoViewer } from "@/features/notes/components/PhotoViewer";
 import { useNotes } from "@/features/notes/hooks/useNotes";
 import { openNote } from "@/features/notes/open-note";
 import { pendingSave, trackSave } from "@/features/notes/pending-saves";
@@ -149,6 +150,7 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
   );
   const [showPage, setShowPage] = useState(!!start.page);
   const [newTag, setNewTag] = useState("");
+  const [viewing, setViewing] = useState<number | null>(null);
   const [persisted, setPersisted] = useState(!!note);
   const [saved, setSaved] = useState(() => snapshot(stored));
 
@@ -354,9 +356,18 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.content}
         >
-          {photos.map((photo) => (
+          {photos.map((photo, index) => (
             <View key={photo.uri}>
-              <Image source={photo.uri} style={styles.photo} contentFit="cover" />
+              <Pressable
+                accessibilityRole="imagebutton"
+                accessibilityLabel={`View photo ${index + 1}`}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setViewing(index);
+                }}
+              >
+                <Image source={photo.uri} style={styles.photo} contentFit="cover" />
+              </Pressable>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Remove photo"
@@ -461,6 +472,9 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
         </View>
       </KeyboardAvoidingView>
 
+      {viewing !== null && (
+        <PhotoViewer uris={photos.map((p) => p.uri)} start={viewing} onClose={() => setViewing(null)} />
+      )}
       <Sheet ref={bookSheet} title="Book">
         {books.map((b) => (
           <SheetRow

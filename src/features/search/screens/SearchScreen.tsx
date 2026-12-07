@@ -48,7 +48,7 @@ export default function SearchScreen() {
             key={book.id}
             accessibilityRole="button"
             onPress={() => router.push({ pathname: "/books/[id]", params: { id: book.id } })}
-            style={styles.row}
+            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
           >
             <BookCover title={book.title} cover={book.coverImageUri} width={40} />
             <View style={styles.flex}>
@@ -66,7 +66,7 @@ export default function SearchScreen() {
             key={note.id}
             accessibilityRole="button"
             onPress={() => openNote({ id: note.id })}
-            style={[styles.note, { backgroundColor: colors.surface }]}
+            style={({ pressed }) => [styles.note, { backgroundColor: colors.surface }, pressed && styles.pressed]}
           >
             {/* Matches arrive wrapped in [[ ]], so every odd piece is a hit. */}
             <AppText>
@@ -91,6 +91,7 @@ export default function SearchScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  pressed: { opacity: 0.6 },
   content: { padding: spacing.base, gap: spacing.md, paddingBottom: TAB_BAR_SPACE },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   note: { padding: spacing.md, borderRadius: 12, gap: spacing.xs },

@@ -56,7 +56,7 @@ export default function TagsScreen() {
       <Header title="Tags" left={<BackButton />} />
       <ScrollView contentContainerStyle={styles.content}>
         {tags.map((tag) => (
-          <Pressable key={tag.id} accessibilityRole="button" onPress={() => open(tag)} style={styles.row}>
+          <Pressable key={tag.id} accessibilityRole="button" onPress={() => open(tag)} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
             <View style={[styles.dot, { backgroundColor: tag.color ?? colors.borderStrong }]} />
             <AppText>{tag.name}</AppText>
           </Pressable>
@@ -102,6 +102,7 @@ export default function TagsScreen() {
 const styles = StyleSheet.create({
   content: { padding: spacing.base, gap: spacing.md },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 44 },
+  pressed: { opacity: 0.6 },
   dot: { width: 12, height: 12, borderRadius: radius.full },
   colors: { flexDirection: "row", flexWrap: "wrap", rowGap: spacing.md },
   swatchCell: { width: "20%", alignItems: "center" }, // five per row

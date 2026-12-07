@@ -18,17 +18,20 @@ import {
   TAB_BAR_SPACE,
 } from "@/components/ui";
 import { BOOK_STATUSES, type BookStatus } from "@/domain/entities/book";
-import { STATUS_LABELS } from "@/features/books/book-ui";
+import { showError, STATUS_LABELS } from "@/features/books/book-ui";
 import { BookCover } from "@/features/books/components/BookCover";
 import { useBooks } from "@/features/books/hooks/useBooks";
 import { openScanner } from "@/features/books/open-scanner";
+import { useSettingsStore } from "@/features/settings/stores/settings.store";
 import { spacing } from "@/theme/spacing";
 
 export default function LibraryScreen() {
   const { books } = useBooks();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<BookStatus | null>(null);
-  const [grid, setGrid] = useState(true);
+  const view = useSettingsStore((state) => state.libraryView);
+  const setView = useSettingsStore((state) => state.setLibraryView);
+  const grid = view === "grid";
   const addSheet = useRef<SheetRef>(null);
 
   const needle = query.trim().toLowerCase();
@@ -51,7 +54,7 @@ export default function LibraryScreen() {
         <IconButton
           icon={grid ? List : LayoutGrid}
           label={grid ? "Show as list" : "Show as grid"}
-          onPress={() => setGrid(!grid)}
+          onPress={() => setView(grid ? "list" : "grid").catch(showError)}
         />
       </View>
       <View>

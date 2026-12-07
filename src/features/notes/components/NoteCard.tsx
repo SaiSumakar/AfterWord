@@ -45,6 +45,7 @@ export function NoteCard({
         <Image
           source={image.uri}
           contentFit="cover"
+          transition={200}
           style={[styles.image, { aspectRatio: (image.width ?? 4) / (image.height ?? 3) }]}
         />
       )}

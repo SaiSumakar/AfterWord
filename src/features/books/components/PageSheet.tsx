@@ -1,11 +1,12 @@
 import { useState, type Ref } from "react";
-import { Keyboard } from "react-native";
+import { Alert, Keyboard } from "react-native";
 
 import { Sheet, SheetInput, type SheetRef } from "@/components/Sheet";
-import { Button } from "@/components/ui";
+import { AppText, Button } from "@/components/ui";
 import type { Book } from "@/domain/entities/book";
 import { showError } from "@/features/books/book-ui";
 import { useBooks } from "@/features/books/hooks/useBooks";
+import { pageProgress } from "@/features/books/page-progress";
 
 export function PageSheet({
   ref,
@@ -14,15 +15,29 @@ export function PageSheet({
 }: {
   ref: Ref<SheetRef>;
   book: Book;
-  onDone: () => void;
+  /** Close the sheet, then run `then`. */
+  onDone: (then?: () => void) => void;
 }) {
   const { updateBook } = useBooks();
   const [page, setPage] = useState<string | null>(null);
+  // Only what the user typed is judged.
+  const result = page === null ? null : pageProgress(page, book);
 
   const save = () => {
+    if (result?.error !== undefined) return;
     Keyboard.dismiss();
-    onDone();
-    if (page) updateBook({ id: book.id, currentPage: Number(page) }).catch(showError);
+    if (!result) return onDone();
+    const { page: currentPage, startReading, askFinished } = result;
+    updateBook({ id: book.id, currentPage, ...(startReading && { status: "CURRENTLY_READING" }) }).catch(showError);
+    onDone(
+      askFinished
+        ? () =>
+            Alert.alert("Mark as finished?", `You reached the last page of ${book.title}.`, [
+              { text: "Not yet", style: "cancel" },
+              { text: "Finished", onPress: () => updateBook({ id: book.id, status: "FINISHED" }).catch(showError) },
+            ])
+        : undefined,
+    );
   };
 
   return (
@@ -34,9 +49,15 @@ export function PageSheet({
         onChangeText={setPage}
         selectTextOnFocus
         autoFocus
+        submitBehavior="submit"
         onSubmitEditing={save}
       />
-      <Button title="Save" onPress={save} />
+      {result?.error !== undefined && (
+        <AppText muted accessibilityLiveRegion="polite">
+          {result.error}
+        </AppText>
+      )}
+      <Button title="Save" disabled={result?.error !== undefined} onPress={save} />
     </Sheet>
   );
 }

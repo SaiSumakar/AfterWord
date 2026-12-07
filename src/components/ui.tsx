@@ -189,11 +189,12 @@ export function Chip({
       disabled={!onPress}
       hitSlop={6}
       onPress={onPress}
-      style={[
+      style={({ pressed }) => [
         styles.chip,
         {
           backgroundColor: selected ? colors.primaryLight : colors.surfaceSecondary,
         },
+        pressed && styles.pressed,
       ]}
     >
       {color && <View style={[styles.dot, { backgroundColor: color }]} />}

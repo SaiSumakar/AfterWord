@@ -1,9 +1,10 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { router } from "expo-router";
 import { useRef } from "react";
-import { Linking, StyleSheet, View } from "react-native";
+import { Alert, Linking, StyleSheet, View } from "react-native";
 
 import { AppText, BackButton, Button, EmptyState, Header, Screen } from "@/components/ui";
+import { useBooks } from "@/features/books/hooks/useBooks";
 import { radius } from "@/theme/radius";
 import { spacing } from "@/theme/spacing";
 import { useColors } from "@/theme/useColors";
@@ -21,6 +22,7 @@ function Scanner() {
   const colors = useColors();
   const [permission, requestPermission] = useCameraPermissions();
   const done = useRef(false);
+  const { books } = useBooks();
 
   const toForm = (isbn?: string) =>
     router.replace({ pathname: "/books/add", params: isbn ? { isbn } : {} });
@@ -48,7 +50,10 @@ function Scanner() {
           // 978/979 prefixes are books; the callback fires repeatedly.
           if (done.current || !/^97[89]\d{10}$/.test(data)) return;
           done.current = true;
-          toForm(data);
+          const owned = books.find((book) => book.isbn === data);
+          if (!owned) return toForm(data);
+          router.replace({ pathname: "/books/[id]", params: { id: owned.id } });
+          Alert.alert("Already in your library", owned.title);
         }}
       />
       <View style={styles.overlay}>

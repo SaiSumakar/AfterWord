@@ -27,6 +27,7 @@ export function BookCover({
           source={coverUri(cover)}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
+          transition={200}
           accessibilityLabel={`Cover of ${title}`}
         />
       ) : (
