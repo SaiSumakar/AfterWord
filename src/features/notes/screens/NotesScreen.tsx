@@ -1,11 +1,10 @@
-import { router, useFocusEffect } from "expo-router";
+import { router } from "expo-router";
 import { Plus } from "lucide-react-native";
-import { useCallback, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 
 import { Sheet, SheetRow, type SheetRef, openSheet } from "@/components/Sheet";
 import { Chip, EmptyState, Fab, Header, Screen, SearchBar, SettingsButton, TAB_BAR_SPACE } from "@/components/ui";
-import { showError } from "@/features/books/book-ui";
 import { useBooks } from "@/features/books/hooks/useBooks";
 import { NoteGrid } from "@/features/notes/components/NoteGrid";
 import { filterNotes, tagsOf } from "@/features/notes/filter-notes";
@@ -14,19 +13,13 @@ import { openNote } from "@/features/notes/open-note";
 import { spacing } from "@/theme/spacing";
 
 export default function NotesScreen() {
-  const { notes, isLoading, fetchNotes } = useNotes();
-  const { books, fetchBooks } = useBooks();
+  const { notes } = useNotes();
+  const { books } = useBooks();
   const [query, setQuery] = useState("");
   const [tagId, setTagId] = useState<string | null>(null);
   const [bookId, setBookId] = useState<string | null>(null);
   const [oldestFirst, setOldestFirst] = useState(false);
   const bookSheet = useRef<SheetRef>(null);
-
-  useFocusEffect(
-    useCallback(() => {
-      Promise.all([fetchBooks(), fetchNotes()]).catch(showError);
-    }, [fetchBooks, fetchNotes]),
-  );
 
   const visible = filterNotes(notes, query, tagId)
     .filter((note) => !bookId || note.bookId === bookId)
@@ -64,7 +57,7 @@ export default function NotesScreen() {
 
       <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.content}>
         <NoteGrid notes={visible} bookTitles={bookTitles} />
-        {visible.length === 0 && !isLoading && (
+        {visible.length === 0 && (
           <EmptyState
             title={notes.length ? "No matching notes" : "Your thoughts will live here"}
             message={notes.length ? "Try another search or filter." : "Tap + to write your first note."}

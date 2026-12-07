@@ -1,12 +1,11 @@
-import { router, useFocusEffect } from "expo-router";
+import { router } from "expo-router";
 import { Plus } from "lucide-react-native";
-import { useCallback, useRef, useState } from "react";
+import { useRef } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { type SheetRef, openSheet } from "@/components/Sheet";
 import { AppText, Button, EmptyState, Header, IconButton, Screen, SettingsButton, TAB_BAR_SPACE } from "@/components/ui";
 import type { Book } from "@/domain/entities/book";
-import { showError } from "@/features/books/book-ui";
 import { BookCover } from "@/features/books/components/BookCover";
 import { PageSheet } from "@/features/books/components/PageSheet";
 import { ProgressBar } from "@/features/books/components/ProgressBar";
@@ -26,17 +25,8 @@ function greeting() {
 }
 
 export default function HomeScreen() {
-  const { books, fetchBooks } = useBooks();
-  const { notes, fetchNotes } = useNotes();
-  const [loaded, setLoaded] = useState(false);
-
-  useFocusEffect(
-    useCallback(() => {
-      Promise.all([fetchBooks(), fetchNotes()])
-        .catch(showError)
-        .finally(() => setLoaded(true));
-    }, [fetchBooks, fetchNotes]),
-  );
+  const { books } = useBooks();
+  const { notes } = useNotes();
 
   const recentNotes = [...notes].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   // "Most recently active": the later of the book's last edit and its newest note.
@@ -56,54 +46,52 @@ export default function HomeScreen() {
         title={greeting()}
         right={<SettingsButton />}
       />
-      {loaded && (
-        <ScrollView contentContainerStyle={styles.content}>
-          {books.length === 0 && (
-            <EmptyState title="Add your first book" message="Then keep every thought you have while reading it.">
-              <Button title="Scan barcode" onPress={() => router.push("/books/scan")} />
-              <Button secondary title="Enter manually" onPress={() => router.push("/books/add")} />
-            </EmptyState>
-          )}
+      <ScrollView contentContainerStyle={styles.content}>
+        {books.length === 0 && (
+          <EmptyState title="Add your first book" message="Then keep every thought you have while reading it.">
+            <Button title="Scan barcode" onPress={() => router.push("/books/scan")} />
+            <Button secondary title="Enter manually" onPress={() => router.push("/books/add")} />
+          </EmptyState>
+        )}
 
-          {hero && <Hero book={hero} />}
+        {hero && <Hero book={hero} />}
 
-          {others.length > 0 && (
-            <Section title="Also reading">
-              {others.map((book) => (
-                <OtherBook key={book.id} book={book} />
-              ))}
-            </Section>
-          )}
+        {others.length > 0 && (
+          <Section title="Also reading">
+            {others.map((book) => (
+              <OtherBook key={book.id} book={book} />
+            ))}
+          </Section>
+        )}
 
-          {!hero && waiting.length > 0 && (
-            <EmptyState
-              title="Your next read?"
-              message={`You have ${waiting.length} book(s) waiting on your shelf. Tap one when you are ready.`}
+        {!hero && waiting.length > 0 && (
+          <EmptyState
+            title="Your next read?"
+            message={`You have ${waiting.length} book(s) waiting on your shelf. Tap one when you are ready.`}
+          />
+        )}
+        {!hero && !waiting.length && books.length > 0 && (
+          <EmptyState title={`You've finished ${books.length} book(s)`} message="Ready for the next one?">
+            <Button title="Add a book" onPress={() => router.push("/books/add")} />
+          </EmptyState>
+        )}
+        {!hero && waiting.length > 0 && <Shelf books={waiting} />}
+
+        {books.length > 0 && (
+          <Section title="Recently added" flush>
+            <Shelf books={books.slice(0, 10)} />
+          </Section>
+        )}
+
+        {recentNotes.length > 0 && (
+          <Section title="Recent notes" flush>
+            <NoteGrid
+              notes={recentNotes.slice(0, 5)}
+              bookTitles={new Map(books.map((b) => [b.id, b.title]))}
             />
-          )}
-          {!hero && !waiting.length && books.length > 0 && (
-            <EmptyState title={`You've finished ${books.length} book(s)`} message="Ready for the next one?">
-              <Button title="Add a book" onPress={() => router.push("/books/add")} />
-            </EmptyState>
-          )}
-          {!hero && waiting.length > 0 && <Shelf books={waiting} />}
-
-          {books.length > 0 && (
-            <Section title="Recently added" flush>
-              <Shelf books={books.slice(0, 10)} />
-            </Section>
-          )}
-
-          {recentNotes.length > 0 && (
-            <Section title="Recent notes" flush>
-              <NoteGrid
-                notes={recentNotes.slice(0, 5)}
-                bookTitles={new Map(books.map((b) => [b.id, b.title]))}
-              />
-            </Section>
-          )}
-        </ScrollView>
-      )}
+          </Section>
+        )}
+      </ScrollView>
     </Screen>
   );
 }

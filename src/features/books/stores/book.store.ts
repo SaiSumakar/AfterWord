@@ -1,6 +1,7 @@
 import { create } from "zustand";
 
 import { container } from "@/di/container";
+import { useNoteStore } from "@/features/notes/stores/note.store";
 import type {
   Book,
   CreateBookDTO,
@@ -47,7 +48,7 @@ export const useBookStore = create<BookState>((set) => {
       const index = state.books.findIndex(({ id }) => id === book.id);
 
       if (index === -1) {
-        return { books: [...state.books, book] };
+        return { books: [book, ...state.books] }; // newest first, as loaded
       }
 
       return {
@@ -96,6 +97,10 @@ export const useBookStore = create<BookState>((set) => {
         await container.bookService.deleteBook(id);
         set((state) => ({
           books: state.books.filter((book) => book.id !== id.trim()),
+        }));
+        // The database deletes the book's notes with it.
+        useNoteStore.setState((state) => ({
+          notes: state.notes.filter((note) => note.bookId !== id.trim()),
         }));
       }),
   };

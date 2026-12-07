@@ -3,8 +3,6 @@ import { useBookStore, type BookState } from "@/features/books/stores/book.store
 export type UseBooksResult = Pick<
   BookState,
   | "books"
-  | "isLoading"
-  | "error"
   | "fetchBooks"
   | "fetchBookById"
   | "createBook"
@@ -14,8 +12,6 @@ export type UseBooksResult = Pick<
 
 export function useBooks(): UseBooksResult {
   const books = useBookStore((state) => state.books);
-  const isLoading = useBookStore((state) => state.isLoading);
-  const error = useBookStore((state) => state.error);
   const fetchBooks = useBookStore((state) => state.fetchBooks);
   const fetchBookById = useBookStore((state) => state.fetchBookById);
   const createBook = useBookStore((state) => state.createBook);
@@ -24,8 +20,6 @@ export function useBooks(): UseBooksResult {
 
   return {
     books,
-    isLoading,
-    error,
     fetchBooks,
     fetchBookById,
     createBook,

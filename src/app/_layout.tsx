@@ -19,6 +19,9 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 
 import { initializeContainer } from "@/di/container";
+import { useBookStore } from "@/features/books/stores/book.store";
+import { useNoteStore } from "@/features/notes/stores/note.store";
+import { useTagStore } from "@/features/tags/stores/tag.store";
 import { useSettingsStore } from "@/features/settings/stores/settings.store";
 import { darkColors, lightColors } from "@/theme/colors";
 
@@ -62,6 +65,12 @@ export default function RootLayout() {
           .getState()
           .load()
           .catch((error: unknown) => console.warn("Using default settings.", error));
+        // Loaded once; the stores keep themselves current after this.
+        await Promise.all([
+          useBookStore.getState().fetchBooks(),
+          useNoteStore.getState().fetchNotes(),
+          useTagStore.getState().fetchTags(),
+        ]);
       } catch (error) {
         if (isMounted) {
           setInitializationError(

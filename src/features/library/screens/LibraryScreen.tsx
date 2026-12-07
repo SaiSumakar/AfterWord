@@ -1,6 +1,6 @@
-import { router, useFocusEffect } from "expo-router";
+import { router } from "expo-router";
 import { Keyboard as KeyboardIcon, LayoutGrid, List, Plus, ScanBarcode } from "lucide-react-native";
-import { useCallback, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { Sheet, SheetRow, type SheetRef, openSheet } from "@/components/Sheet";
@@ -18,23 +18,17 @@ import {
   TAB_BAR_SPACE,
 } from "@/components/ui";
 import { BOOK_STATUSES, type BookStatus } from "@/domain/entities/book";
-import { showError, STATUS_LABELS } from "@/features/books/book-ui";
+import { STATUS_LABELS } from "@/features/books/book-ui";
 import { BookCover } from "@/features/books/components/BookCover";
 import { useBooks } from "@/features/books/hooks/useBooks";
 import { spacing } from "@/theme/spacing";
 
 export default function LibraryScreen() {
-  const { books, isLoading, fetchBooks } = useBooks();
+  const { books } = useBooks();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<BookStatus | null>(null);
   const [grid, setGrid] = useState(true);
   const addSheet = useRef<SheetRef>(null);
-
-  useFocusEffect(
-    useCallback(() => {
-      fetchBooks().catch(showError);
-    }, [fetchBooks]),
-  );
 
   const needle = query.trim().toLowerCase();
   const visible = books.filter(
@@ -86,7 +80,7 @@ export default function LibraryScreen() {
         keyboardDismissMode="on-drag"
         contentContainerStyle={styles.content}
       >
-        {visible.length === 0 && !isLoading && (
+        {visible.length === 0 && (
           <EmptyState
             title={books.length ? "No matching books" : "Your shelf is empty"}
             message={books.length ? "Try another search or filter." : undefined}

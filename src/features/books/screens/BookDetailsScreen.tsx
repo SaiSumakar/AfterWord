@@ -1,6 +1,6 @@
-import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { ArrowLeft, EllipsisVertical, Pencil, Plus, Trash2 } from "lucide-react-native";
-import { useCallback, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -29,20 +29,14 @@ import { spacing } from "@/theme/spacing";
 
 export default function BookDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { books, fetchBookById, updateBook, deleteBook } = useBooks();
-  const { notes, fetchNotesByBookId } = useNotes();
+  const { books, updateBook, deleteBook } = useBooks();
+  const { notes } = useNotes();
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState("");
   const [tagId, setTagId] = useState<string | null>(null);
   const statusSheet = useRef<SheetRef>(null);
   const pageSheet = useRef<SheetRef>(null);
   const menuSheet = useRef<SheetRef>(null);
-
-  useFocusEffect(
-    useCallback(() => {
-      Promise.all([fetchBookById(id), fetchNotesByBookId(id)]).catch(showError);
-    }, [id, fetchBookById, fetchNotesByBookId]),
-  );
 
   const book = books.find((b) => b.id === id);
   const bookNotes = notes

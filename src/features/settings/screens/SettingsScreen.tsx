@@ -1,7 +1,6 @@
 import Constants from "expo-constants";
-import { router, useFocusEffect } from "expo-router";
+import { router } from "expo-router";
 import { ChevronRight, Hash } from "lucide-react-native";
-import { useCallback } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { AppText, BackButton, Chip, Header, Screen } from "@/components/ui";
@@ -30,13 +29,7 @@ export default function SettingsScreen() {
   const colors = useColors();
   const { theme, fontSize, setTheme, setFontSize } = useSettingsStore();
   const noteSize = useNoteFontSize();
-  const { tags, fetchTags } = useTags();
-
-  useFocusEffect(
-    useCallback(() => {
-      fetchTags().catch(showError);
-    }, [fetchTags]),
-  );
+  const { tags } = useTags();
 
   const card = [styles.card, { backgroundColor: colors.surface, borderColor: colors.border }];
 

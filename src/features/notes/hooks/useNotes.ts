@@ -3,8 +3,6 @@ import { useNoteStore, type NoteState } from "@/features/notes/stores/note.store
 export type UseNotesResult = Pick<
   NoteState,
   | "notes"
-  | "isLoading"
-  | "error"
   | "fetchNotes"
   | "fetchNoteById"
   | "fetchNotesByBookId"
@@ -18,8 +16,6 @@ export type UseNotesResult = Pick<
 
 export function useNotes(): UseNotesResult {
   const notes = useNoteStore((state) => state.notes);
-  const isLoading = useNoteStore((state) => state.isLoading);
-  const error = useNoteStore((state) => state.error);
   const fetchNotes = useNoteStore((state) => state.fetchNotes);
   const fetchNoteById = useNoteStore((state) => state.fetchNoteById);
   const fetchNotesByBookId = useNoteStore((state) => state.fetchNotesByBookId);
@@ -36,8 +32,6 @@ export function useNotes(): UseNotesResult {
 
   return {
     notes,
-    isLoading,
-    error,
     fetchNotes,
     fetchNoteById,
     fetchNotesByBookId,

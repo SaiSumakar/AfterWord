@@ -27,6 +27,8 @@ import type { NoteWithDetails } from "@/domain/entities/note";
 import { showError } from "@/features/books/book-ui";
 import { useBooks } from "@/features/books/hooks/useBooks";
 import { useNotes } from "@/features/notes/hooks/useNotes";
+import { openNote } from "@/features/notes/open-note";
+import { pendingSave, trackSave } from "@/features/notes/pending-saves";
 import { useNoteFontSize } from "@/features/settings/stores/settings.store";
 import { useTags } from "@/features/tags/hooks/useTags";
 import { htmlToPlain, joinQuotes, splitQuotes, textToHtml } from "@/shared/utils/note-text";
@@ -42,20 +44,25 @@ export default function NoteEditorScreen() {
   const { notes, fetchNoteById } = useNotes();
   const { books, fetchBooks } = useBooks();
   const note = params.id ? notes.find((n) => n.id === params.id) : undefined;
+  // A note reopened while it is still saving would load stale, so wait for the save.
+  const [saving, setSaving] = useState(() => pendingSave(params.id));
+  useEffect(() => {
+    void saving?.then(() => setSaving(undefined));
+  }, [saving]);
   // Held so that deleting the note does not unmount the editor before it closes.
-  const [held, setHeld] = useState(note);
-  if (note && !held) setHeld(note);
-  const ready = (!params.id || held) && books.length > 0;
+  const [held, setHeld] = useState(saving ? undefined : note);
+  if (!saving && note && !held) setHeld(note);
+  const ready = !saving && (!params.id || held) && books.length > 0;
 
   useEffect(() => {
     if (!books.length) fetchBooks().catch(showError);
-    if (params.id && !held) {
+    if (params.id && !held && !saving) {
       fetchNoteById(params.id).catch((error) => {
         showError(error);
         router.back();
       });
     }
-  }, [books.length, fetchBooks, params.id, held, fetchNoteById]);
+  }, [books.length, fetchBooks, params.id, held, saving, fetchNoteById]);
 
   if (!ready) return null;
 
@@ -64,7 +71,35 @@ export default function NoteEditorScreen() {
 
 type Photo = { id?: string; uri: string };
 
-const snapshot = (...fields: unknown[]) => JSON.stringify(fields);
+type Draft = {
+  noteId?: string;
+  bookId: string;
+  title: string;
+  body: string;
+  quotes: string[];
+  page: string;
+  tagIds: string[];
+  photos: Photo[];
+};
+
+// What the user typed in a save that failed, until the editor is reopened with it.
+let failedDraft: Draft | undefined;
+
+const snapshot = (d: Omit<Draft, "noteId" | "bookId">) =>
+  JSON.stringify([d.title, d.body, d.quotes, d.page, d.tagIds, d.photos.map((p) => p.uri)]);
+
+function reportFailedSave(error: unknown, draft: Draft) {
+  Alert.alert("Note not saved", error instanceof Error ? error.message : String(error), [
+    { text: "Discard changes", style: "destructive" },
+    {
+      text: "Reopen",
+      onPress: () => {
+        failedDraft = draft;
+        openNote(draft.noteId ? { id: draft.noteId } : { bookId: draft.bookId });
+      },
+    },
+  ]);
+}
 
 function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
   const colors = useColors();
@@ -76,32 +111,49 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
   const navigation = useNavigation();
   const { notes, createNote, createNoteWithImages, updateNoteWithImages, deleteNote } = useNotes();
   const { books } = useBooks();
-  const { tags, fetchTags, createTag } = useTags();
+  const { tags, createTag } = useTags();
 
+  const [draft] = useState(() =>
+    failedDraft && failedDraft.noteId === note?.id ? failedDraft : undefined,
+  );
+  useEffect(() => {
+    if (draft) failedDraft = undefined;
+  }, [draft]);
   const [bookId, setBookId] = useState(() => {
     const latest = [...notes].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
     return (
       note?.bookId ??
+      draft?.bookId ??
       params.bookId ??
       latest?.bookId ??
       (books.find((b) => b.status === "CURRENTLY_READING") ?? books[0]).id
     );
   });
-  const [title, setTitle] = useState(note?.title ?? "");
-  const [body, setBody] = useState(htmlToPlain(note?.content ?? null));
-  const [quotes, setQuotes] = useState(() => splitQuotes(note?.referenceText ?? null));
-  const [page, setPage] = useState(note?.pageNumber?.toString() ?? "");
-  const [tagIds, setTagIds] = useState(note?.tags.map((t) => t.id) ?? []);
-  const [photos, setPhotos] = useState<Photo[]>(note?.images ?? []);
-  const [showPage, setShowPage] = useState(!!note?.pageNumber);
+  const [stored] = useState(() => ({
+    title: note?.title ?? "",
+    body: htmlToPlain(note?.content ?? null),
+    quotes: splitQuotes(note?.referenceText ?? null),
+    page: note?.pageNumber?.toString() ?? "",
+    tagIds: note?.tags.map((t) => t.id) ?? [],
+    photos: (note?.images ?? []) as Photo[],
+  }));
+  const start = draft ?? stored;
+  const [title, setTitle] = useState(start.title);
+  const [body, setBody] = useState(start.body);
+  const [quotes, setQuotes] = useState(start.quotes);
+  const [page, setPage] = useState(start.page);
+  const [tagIds, setTagIds] = useState(start.tagIds);
+  // A failed save may already have deleted some stored photos.
+  const [photos, setPhotos] = useState(() =>
+    start.photos.filter((p) => !p.id || stored.photos.some((s) => s.id === p.id)),
+  );
+  const [showPage, setShowPage] = useState(!!start.page);
   const [newTag, setNewTag] = useState("");
   const [persisted, setPersisted] = useState(!!note);
-  const [saved, setSaved] = useState(() =>
-    snapshot(title, body, quotes, page, tagIds, photos.map((p) => p.uri)),
-  );
+  const [saved, setSaved] = useState(() => snapshot(stored));
 
   const noteId = useRef(note?.id);
-  const busy = useRef(false);
+  const queue = useRef<Promise<void>>(Promise.resolve());
   const discarded = useRef(false);
   const bodyRef = useRef<ComponentRef<typeof TextInput>>(null);
   const bookSheet = useRef<SheetRef>(null);
@@ -110,16 +162,20 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
 
   const isNew = !note;
   useEffect(() => {
-    fetchTags().catch(showError);
     if (!isNew) return;
     const timer = setTimeout(() => bodyRef.current?.focus(), 300); // after the page transition
     return () => clearTimeout(timer);
-  }, [fetchTags, isNew]);
+  }, [isNew]);
 
-  /** Writes unsaved changes. Throws if the note cannot be saved as it is. */
-  const save = async () => {
-    const current = snapshot(title, body, quotes, page, tagIds, photos.map((p) => p.uri));
-    if (discarded.current || current === saved) return;
+  const current = { title, body, quotes, page, tagIds, photos };
+  const dirty = snapshot(current) !== saved;
+
+  /**
+   * Queues a write of unsaved changes. Throws straight away if the note cannot be
+   * saved as it is; the returned promise rejects if writing fails.
+   */
+  const save = () => {
+    if (discarded.current || !dirty) return;
 
     const referenceText = joinQuotes(quotes);
     const hasText = !!(title.trim() || body.trim() || referenceText);
@@ -128,40 +184,50 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
     if (!hasText && !photos.length) {
       throw new Error("Add a title, some text, a quote or a photo to save this note.");
     }
+    const totalPages = books.find((b) => b.id === bookId)?.totalPages;
+    if (page && !(Number.isInteger(Number(page)) && Number(page) > 0)) {
+      throw new Error("Page number must be a positive integer.");
+    }
+    if (totalPages && Number(page) > totalPages) {
+      throw new Error(`Page number cannot exceed the book's total pages (${totalPages}).`);
+    }
 
-    const fields = {
-      title,
-      content: textToHtml(body),
-      referenceText,
-      pageNumber: page ? Number(page) : null,
-      tags: tagIds,
+    const write = async () => {
+      const fields = {
+        title,
+        content: textToHtml(body),
+        referenceText,
+        pageNumber: page ? Number(page) : null,
+        tags: tagIds,
+      };
+      const imageUris = photos.filter((p) => !p.id).map((p) => p.uri);
+      const result = noteId.current
+        ? await updateNoteWithImages({
+            note: { id: noteId.current, ...fields },
+            retainedImageIds: photos.flatMap((p) => p.id ?? []),
+            imageUris,
+          })
+        : imageUris.length
+          ? await createNoteWithImages({ note: { bookId, ...fields }, imageUris })
+          : await createNote({ bookId, ...fields });
+
+      noteId.current = result.id;
+      setPersisted(true);
+      setPhotos(result.images);
+      setSaved(snapshot({ ...current, photos: result.images }));
     };
-    const imageUris = photos.filter((p) => !p.id).map((p) => p.uri);
-    const result = noteId.current
-      ? await updateNoteWithImages({
-          note: { id: noteId.current, ...fields },
-          retainedImageIds: photos.flatMap((p) => p.id ?? []),
-          imageUris,
-        })
-      : imageUris.length
-        ? await createNoteWithImages({ note: { bookId, ...fields }, imageUris })
-        : await createNote({ bookId, ...fields });
 
-    noteId.current = result.id;
-    setPersisted(true);
-    setPhotos(result.images);
-    setSaved(snapshot(title, body, quotes, page, tagIds, result.images.map((p) => p.uri)));
+    // One write at a time, so a new note cannot be created twice.
+    queue.current = queue.current.catch(() => {}).then(write);
+    if (noteId.current) trackSave(noteId.current, queue.current);
+    return queue.current;
   };
 
   const saveInBackground = useEffectEvent(async () => {
-    if (busy.current) return;
-    busy.current = true;
     try {
       await save();
     } catch (error) {
       console.warn("Note not saved yet", error); // reported when the editor is closed
-    } finally {
-      busy.current = false;
     }
   });
   useEffect(() => {
@@ -171,24 +237,21 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
     return () => sub.remove();
   }, []);
 
-  // Leaving with unsaved changes saves first. An untouched note closes like any page.
+  // Leaving closes at once and saves behind. Only a note that cannot be saved holds the page.
   const [leaving, setLeaving] = useState<Parameters<typeof navigation.dispatch>[0] | null>(null);
-  const dirty = snapshot(title, body, quotes, page, tagIds, photos.map((p) => p.uri)) !== saved;
 
-  usePreventRemove(dirty && !leaving, async ({ data }) => {
-    if (busy.current) return;
-    busy.current = true;
+  usePreventRemove(dirty && !leaving, ({ data }) => {
     Keyboard.dismiss();
     try {
-      await save();
+      save()?.catch((error) =>
+        reportFailedSave(error, { noteId: noteId.current, bookId, ...current }),
+      );
       setLeaving(data.action);
     } catch (error) {
       Alert.alert("Note not saved", error instanceof Error ? error.message : String(error), [
         { text: "Keep editing", style: "cancel" },
         { text: "Discard changes", style: "destructive", onPress: () => setLeaving(data.action) },
       ]);
-    } finally {
-      busy.current = false;
     }
   });
   // Runs after the block above has been lifted, so the action is not intercepted twice.
@@ -204,6 +267,7 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
         style: "destructive",
         onPress: async () => {
           try {
+            await queue.current.catch(() => {});
             if (noteId.current) await deleteNote(noteId.current);
             discarded.current = true;
             router.back();

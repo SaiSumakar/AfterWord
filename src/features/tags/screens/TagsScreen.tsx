@@ -1,5 +1,5 @@
 import { Plus } from "lucide-react-native";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Alert, Keyboard, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { Sheet, SheetInput, type SheetRef, openSheet } from "@/components/Sheet";
@@ -14,15 +14,11 @@ import { useColors } from "@/theme/useColors";
 
 export default function TagsScreen() {
   const colors = useColors();
-  const { tags, fetchTags, createTag, updateTag, deleteTag } = useTags();
+  const { tags, createTag, updateTag, deleteTag } = useTags();
   const [editing, setEditing] = useState<Tag | null>(null);
   const [name, setName] = useState("");
   const [color, setColor] = useState<string | null>(null);
   const sheet = useRef<SheetRef>(null);
-
-  useEffect(() => {
-    fetchTags().catch(showError);
-  }, [fetchTags]);
 
   const open = (tag: Tag | null) => {
     setEditing(tag);
