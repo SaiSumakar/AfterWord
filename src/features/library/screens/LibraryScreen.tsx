@@ -21,6 +21,7 @@ import { BOOK_STATUSES, type BookStatus } from "@/domain/entities/book";
 import { STATUS_LABELS } from "@/features/books/book-ui";
 import { BookCover } from "@/features/books/components/BookCover";
 import { useBooks } from "@/features/books/hooks/useBooks";
+import { openScanner } from "@/features/books/open-scanner";
 import { spacing } from "@/theme/spacing";
 
 export default function LibraryScreen() {
@@ -36,10 +37,6 @@ export default function LibraryScreen() {
       (!status || book.status === status) &&
       `${book.title} ${book.authors.join(" ")}`.toLowerCase().includes(needle),
   );
-
-  const add = (pathname: "/books/add" | "/books/scan") => {
-    addSheet.current?.dismiss(() => router.push(pathname));
-  };
 
   return (
     <Screen>
@@ -120,8 +117,8 @@ export default function LibraryScreen() {
 
       <Fab icon={Plus} label="Add book" onPress={() => openSheet(addSheet)} />
       <Sheet ref={addSheet} title="Add a book">
-        <SheetRow icon={ScanBarcode} label="Scan ISBN barcode" onPress={() => add("/books/scan")} />
-        <SheetRow icon={KeyboardIcon} label="Enter manually" onPress={() => add("/books/add")} />
+        <SheetRow icon={ScanBarcode} label="Scan ISBN barcode" onPress={() => addSheet.current?.dismiss(openScanner)} />
+        <SheetRow icon={KeyboardIcon} label="Enter manually" onPress={() => addSheet.current?.dismiss(() => router.push("/books/add"))} />
       </Sheet>
     </Screen>
   );

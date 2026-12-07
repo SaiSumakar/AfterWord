@@ -1,15 +1,17 @@
 import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams } from "expo-router";
 import { ArrowLeft } from "lucide-react-native";
-import { useState } from "react";
-import { Keyboard, Pressable, StyleSheet, View } from "react-native";
+import { useEffect, useState } from "react";
+import { AccessibilityInfo, Keyboard, Pressable, StyleSheet, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { AppText, Button, Chip, Header, IconButton, Input, Screen } from "@/components/ui";
 import { BOOK_STATUSES, type BookStatus } from "@/domain/entities/book";
 import { showError, STATUS_LABELS } from "@/features/books/book-ui";
 import { BookCover } from "@/features/books/components/BookCover";
+import { Pulse } from "@/features/books/components/Pulse";
 import { useBooks } from "@/features/books/hooks/useBooks";
+import { lookupISBN } from "@/infrastructure/books/isbn-lookup";
 import { spacing } from "@/theme/spacing";
 
 /** Add a book, or edit one when `id` is passed. `isbn` comes from the scanner. */
@@ -25,6 +27,28 @@ export default function BookFormScreen() {
   const [status, setStatus] = useState<BookStatus>(book?.status ?? "WANT_TO_READ");
   const [cover, setCover] = useState(book?.coverImageUri ?? null);
   const [saving, setSaving] = useState(false);
+  // Only a newly scanned book is looked up.
+  const [lookup, setLookup] = useState<"loading" | "failed" | null>(() =>
+    !params.id && params.isbn && !books.some((b) => b.isbn === params.isbn) ? "loading" : null,
+  );
+
+  const loading = lookup === "loading";
+
+  useEffect(() => {
+    if (!params.isbn || lookup !== "loading") return;
+    // The skeleton is visual only.
+    AccessibilityInfo.announceForAccessibility("Looking up book");
+    lookupISBN(params.isbn).then((found) => {
+      setLookup(found ? null : "failed");
+      if (!found) return;
+      // Never overwrite what was typed while waiting.
+      setTitle((value) => value || (found.title ?? ""));
+      // The authors field is comma separated, so a comma inside a name would split it.
+      setAuthors((value) => value || (found.authors?.map((name) => name.replaceAll(",", "")).join(", ") ?? ""));
+      setPages((value) => value || (found.totalPages?.toString() ?? ""));
+      setCover((value) => value ?? found.coverUrl ?? null);
+    });
+  }, [params.isbn, lookup]);
 
   const digits = isbn.replace(/[\s-]/g, "");
   const duplicate = digits ? books.find((b) => b.isbn === digits && b.id !== book?.id) : undefined;
@@ -67,11 +91,23 @@ export default function BookFormScreen() {
       />
       <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <Pressable accessibilityRole="button" accessibilityLabel="Choose cover image" onPress={pickCover} style={styles.cover}>
-          <BookCover title="Add cover" cover={cover} width={120} />
+          <Pulse active={loading && !cover}>
+            <BookCover title={loading ? "" : "Add cover"} cover={cover} width={120} />
+          </Pulse>
         </Pressable>
 
-        <Input placeholder="Title (required)" accessibilityLabel="Title" value={title} onChangeText={setTitle} />
-        <Input placeholder="Authors, separated by commas" accessibilityLabel="Authors" value={authors} onChangeText={setAuthors} />
+        {lookup === "failed" && (
+          <AppText muted accessibilityLiveRegion="polite">
+            Couldn&apos;t fetch details. Enter them below.
+          </AppText>
+        )}
+
+        <Pulse active={loading && !title}>
+          <Input placeholder={loading ? "" : "Title (required)"} accessibilityLabel="Title" value={title} onChangeText={setTitle} />
+        </Pulse>
+        <Pulse active={loading && !authors}>
+          <Input placeholder={loading ? "" : "Authors, separated by commas"} accessibilityLabel="Authors" value={authors} onChangeText={setAuthors} />
+        </Pulse>
         <View style={styles.chips}>
           {BOOK_STATUSES.map((value) => (
             <Chip key={value} label={STATUS_LABELS[value]} selected={status === value} onPress={() => {
@@ -80,7 +116,9 @@ export default function BookFormScreen() {
             }} />
           ))}
         </View>
-        <Input placeholder="Total pages" accessibilityLabel="Total pages" keyboardType="number-pad" value={pages} onChangeText={setPages} />
+        <Pulse active={loading && !pages}>
+          <Input placeholder={loading ? "" : "Total pages"} accessibilityLabel="Total pages" keyboardType="number-pad" value={pages} onChangeText={setPages} />
+        </Pulse>
         <Input placeholder="ISBN" accessibilityLabel="ISBN" keyboardType="number-pad" value={isbn} onChangeText={setIsbn} />
 
         {duplicate && (

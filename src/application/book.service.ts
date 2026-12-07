@@ -19,6 +19,7 @@ import {
 
 interface ImageStorage {
   saveImage(sourceUri: string): Promise<{ fileName: string }>;
+  saveRemoteImage(url: string): Promise<{ fileName: string }>;
   deleteImages(fileNames: string[]): Promise<DeleteImagesResult>;
 }
 
@@ -66,9 +67,18 @@ export class BookService {
 
   /**
    * Copy a newly picked cover (a temporary local URI) into permanent storage
-   * and return its file name. Anything else is returned unchanged.
+   * and return its file name. A web cover is downloaded; if that fails the
+   * link is kept so the book still saves. Anything else is returned unchanged.
    */
   private async storeCover(cover: string | null): Promise<string | null> {
+    if (cover && /^https:/i.test(cover)) {
+      try {
+        return (await this.imageStorage.saveRemoteImage(cover)).fileName;
+      } catch (error) {
+        console.warn("Cover download failed.", error);
+        return cover;
+      }
+    }
     if (!cover || !/^(file|content):/i.test(cover)) return cover;
 
     const saved = await this.executeRepository(

@@ -268,6 +268,20 @@ async function processImage(
 // Public API
 // ---------------------------------------------------------------------------
 
+/** Downloads a web image to the cache, then stores it like any other image. */
+export async function saveRemoteImage(url: string): Promise<SavedImage> {
+  const temp = new File(Paths.cache, `${randomUUID()}.download`);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    await File.downloadFileAsync(url, temp, { signal: controller.signal });
+    return await saveImage(temp.uri);
+  } finally {
+    clearTimeout(timer);
+    deleteQuietly(temp);
+  }
+}
+
 /**
  * Validates, resizes/compresses and permanently stores an image.
  *

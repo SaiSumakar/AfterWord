@@ -10,6 +10,7 @@ import { BookCover } from "@/features/books/components/BookCover";
 import { PageSheet } from "@/features/books/components/PageSheet";
 import { ProgressBar } from "@/features/books/components/ProgressBar";
 import { useBooks } from "@/features/books/hooks/useBooks";
+import { openScanner } from "@/features/books/open-scanner";
 import { NoteGrid } from "@/features/notes/components/NoteGrid";
 import { useNotes } from "@/features/notes/hooks/useNotes";
 import { openNote } from "@/features/notes/open-note";
@@ -49,7 +50,7 @@ export default function HomeScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         {books.length === 0 && (
           <EmptyState title="Add your first book" message="Then keep every thought you have while reading it.">
-            <Button title="Scan barcode" onPress={() => router.push("/books/scan")} />
+            <Button title="Scan barcode" onPress={openScanner} />
             <Button secondary title="Enter manually" onPress={() => router.push("/books/add")} />
           </EmptyState>
         )}
@@ -116,8 +117,12 @@ function Shelf({ books }: { books: Book[] }) {
           accessibilityRole="button"
           accessibilityLabel={book.title}
           onPress={() => openBook(book.id)}
+          style={styles.shelfItem}
         >
-          <BookCover title={book.title} cover={book.coverImageUri} width={80} />
+          <BookCover title={book.title} cover={book.coverImageUri} width="100%" />
+          <AppText variant="caption" muted numberOfLines={1}>
+            {book.title}
+          </AppText>
         </Pressable>
       ))}
     </ScrollView>
@@ -174,6 +179,7 @@ const styles = StyleSheet.create({
   inset: { marginHorizontal: spacing.base },
   section: { gap: spacing.md },
   shelf: { gap: spacing.md, paddingHorizontal: spacing.base },
+  shelfItem: { width: 80, gap: spacing.xs },
   hero: {
     marginHorizontal: spacing.base,
     padding: spacing.base,

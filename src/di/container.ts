@@ -19,6 +19,7 @@ import {
   deleteImages,
   getImageUri,
   saveImage,
+  saveRemoteImage,
 } from "@/infrastructure/storage/image-storage";
 
 interface ServiceInstances {
@@ -72,6 +73,7 @@ export async function initializeContainer(): Promise<typeof container> {
 
         const imageStorage = {
           saveImage,
+          saveRemoteImage,
           getImageUri,
           deleteImage,
           deleteImages,
