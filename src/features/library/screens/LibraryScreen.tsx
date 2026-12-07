@@ -1,5 +1,141 @@
-import { PlaceholderScreen } from "@/components/PlaceholderScreen";
+import { router, useFocusEffect } from "expo-router";
+import { Keyboard as KeyboardIcon, LayoutGrid, List, Plus, ScanBarcode } from "lucide-react-native";
+import { useCallback, useRef, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+
+import { Sheet, SheetRow, type SheetRef } from "@/components/Sheet";
+import {
+  AppText,
+  Button,
+  Chip,
+  EmptyState,
+  Fab,
+  Header,
+  IconButton,
+  Screen,
+  SearchBar,
+  TAB_BAR_SPACE,
+} from "@/components/ui";
+import { BOOK_STATUSES, type BookStatus } from "@/domain/entities/book";
+import { showError, STATUS_LABELS } from "@/features/books/book-ui";
+import { BookCover } from "@/features/books/components/BookCover";
+import { useBooks } from "@/features/books/hooks/useBooks";
+import { spacing } from "@/theme/spacing";
 
 export default function LibraryScreen() {
-  return <PlaceholderScreen title="Library" />;
+  const { books, isLoading, fetchBooks } = useBooks();
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState<BookStatus | null>(null);
+  const [grid, setGrid] = useState(true);
+  const addSheet = useRef<SheetRef>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchBooks().catch(showError);
+    }, [fetchBooks]),
+  );
+
+  const needle = query.trim().toLowerCase();
+  const visible = books.filter(
+    (book) =>
+      (!status || book.status === status) &&
+      `${book.title} ${book.authors.join(" ")}`.toLowerCase().includes(needle),
+  );
+
+  const add = (pathname: "/books/add" | "/books/scan") => {
+    addSheet.current?.dismiss();
+    router.push(pathname);
+  };
+
+  return (
+    <Screen>
+      <Header
+        title="Library"
+        right={
+          <IconButton
+            icon={grid ? List : LayoutGrid}
+            label={grid ? "Show as list" : "Show as grid"}
+            onPress={() => setGrid(!grid)}
+          />
+        }
+      />
+      <SearchBar value={query} onChangeText={setQuery} placeholder="Search title or author" />
+      <View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chips}
+        >
+          <Chip label="All" selected={!status} onPress={() => setStatus(null)} />
+          {BOOK_STATUSES.map((value) => (
+            <Chip
+              key={value}
+              label={STATUS_LABELS[value]}
+              selected={status === value}
+              onPress={() => setStatus(value)}
+            />
+          ))}
+        </ScrollView>
+      </View>
+
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.content}
+      >
+        {visible.length === 0 && !isLoading && (
+          <EmptyState
+            title={books.length ? "No matching books" : "Your shelf is empty"}
+            message={books.length ? "Try another search or filter." : undefined}
+          >
+            {!books.length && (
+              <Button title="Add your first book" onPress={() => addSheet.current?.present()} />
+            )}
+          </EmptyState>
+        )}
+        <View style={grid ? styles.grid : styles.list}>
+          {visible.map((book) => (
+            <Pressable
+              key={book.id}
+              accessibilityRole="button"
+              accessibilityLabel={book.title}
+              onPress={() => router.push({ pathname: "/books/[id]", params: { id: book.id } })}
+              style={({ pressed }) => [grid ? styles.tile : styles.row, pressed && styles.pressed]}
+            >
+              <BookCover title={book.title} cover={book.coverImageUri} width={grid ? "100%" : 56} />
+              <View style={grid ? undefined : styles.flex}>
+                <AppText variant="bodySmall" numberOfLines={grid ? 1 : 2}>
+                  {book.title}
+                </AppText>
+                <AppText variant="caption" muted numberOfLines={1}>
+                  {book.authors.join(", ")}
+                </AppText>
+                {!grid && (
+                  <AppText variant="caption" muted>
+                    {STATUS_LABELS[book.status]}
+                  </AppText>
+                )}
+              </View>
+            </Pressable>
+          ))}
+        </View>
+      </ScrollView>
+
+      <Fab icon={Plus} label="Add book" onPress={() => addSheet.current?.present()} />
+      <Sheet ref={addSheet} title="Add a book">
+        <SheetRow icon={ScanBarcode} label="Scan ISBN barcode" onPress={() => add("/books/scan")} />
+        <SheetRow icon={KeyboardIcon} label="Enter manually" onPress={() => add("/books/add")} />
+      </Sheet>
+    </Screen>
+  );
 }
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  pressed: { opacity: 0.6 },
+  chips: { gap: spacing.sm, padding: spacing.base },
+  content: { paddingHorizontal: spacing.base, paddingBottom: TAB_BAR_SPACE + spacing["5xl"] },
+  grid: { flexDirection: "row", flexWrap: "wrap", columnGap: "3.5%", rowGap: spacing.lg },
+  list: { gap: spacing.md },
+  tile: { width: "31%", gap: spacing.xs },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+});

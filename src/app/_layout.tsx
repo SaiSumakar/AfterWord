@@ -1,3 +1,11 @@
+import {
+  Manrope_400Regular,
+  Manrope_500Medium,
+  Manrope_600SemiBold,
+  Manrope_700Bold,
+  useFonts,
+} from "@expo-google-fonts/manrope";
+import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
 import { Stack } from "expo-router";
 import {
   DarkTheme,
@@ -5,11 +13,17 @@ import {
   ThemeProvider,
 } from "expo-router/react-navigation";
 import * as SplashScreen from "expo-splash-screen";
+import * as SystemUI from "expo-system-ui";
 import { useEffect, useState } from "react";
-import { StyleSheet, Text, View, useColorScheme } from "react-native";
+import { LogBox, StyleSheet, Text, View, useColorScheme } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { initializeContainer } from "@/di/container";
+import { useSettingsStore } from "@/features/settings/stores/settings.store";
 import { darkColors, lightColors } from "@/theme/colors";
+
+// Raised by @gorhom/bottom-sheet, which passes web-only dependency arrays; harmless.
+LogBox.ignoreLogs(["[Reanimated] Dependencies should only be used on the web"]);
 
 void SplashScreen.preventAutoHideAsync().catch((error: unknown) => {
   console.error(
@@ -17,6 +31,13 @@ void SplashScreen.preventAutoHideAsync().catch((error: unknown) => {
     error,
   );
 });
+
+const editorOptions = {
+  presentation: "transparentModal",
+  animation: "none",
+  contentStyle: { backgroundColor: "transparent" },
+  gestureEnabled: false,
+} as const;
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
@@ -26,12 +47,31 @@ export default function RootLayout() {
     null,
   );
 
+  const [fontsLoaded, fontError] = useFonts({
+    Manrope_400Regular,
+    Manrope_500Medium,
+    Manrope_600SemiBold,
+    Manrope_700Bold,
+  });
+
+  // The native window is white by default and shows during back gestures.
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(colors.background).catch((error: unknown) => {
+      console.warn("Could not set the window background.", error);
+    });
+  }, [colors.background]);
+
   useEffect(() => {
     let isMounted = true;
 
     const initializeApp = async () => {
       try {
         await initializeContainer();
+        // Before the first render, so the saved theme does not flash in late.
+        await useSettingsStore
+          .getState()
+          .load()
+          .catch((error: unknown) => console.warn("Using default settings.", error));
       } catch (error) {
         if (isMounted) {
           setInitializationError(
@@ -41,11 +81,6 @@ export default function RootLayout() {
       } finally {
         if (isMounted) {
           setIsReady(true);
-          try {
-            await SplashScreen.hideAsync();
-          } catch (error) {
-            console.error("Could not hide the splash screen.", error);
-          }
         }
       }
     };
@@ -56,7 +91,17 @@ export default function RootLayout() {
     };
   }, []);
 
-  if (!isReady) {
+  // A font that fails to load falls back to the system font.
+  const canRender = isReady && (fontsLoaded || fontError !== null);
+
+  useEffect(() => {
+    if (!canRender) return;
+    SplashScreen.hideAsync().catch((error: unknown) => {
+      console.error("Could not hide the splash screen.", error);
+    });
+  }, [canRender]);
+
+  if (!canRender) {
     return null;
   }
 
@@ -78,44 +123,56 @@ export default function RootLayout() {
     );
   }
 
+  const base = colorScheme === "dark" ? DarkTheme : DefaultTheme;
+
   return (
-    <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
-      <Stack screenOptions={{ headerShown: false }}>
+    <GestureHandlerRootView style={styles.root}>
+    <ThemeProvider
+      value={{
+        ...base,
+        colors: {
+          ...base.colors,
+          primary: colors.primary,
+          background: colors.background,
+          card: colors.background,
+          text: colors.textPrimary,
+          border: colors.border,
+        },
+      }}
+    >
+    <BottomSheetModalProvider>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          animation: "slide_from_right",
+          // Without this the window colour shows through during a transition.
+          contentStyle: { backgroundColor: colors.background },
+        }}
+      >
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="books/add" />
+        <Stack.Screen name="books/[id]" />
         <Stack.Screen
-          name="books/add"
-          options={{
-            headerShown: true,
-            title: "Add book",
-            presentation: "modal",
-          }}
+          name="books/scan"
+          options={{ headerShown: true, title: "Scan barcode" }}
         />
-        <Stack.Screen
-          name="books/[id]"
-          options={{ headerShown: true, title: "Book" }}
-        />
-        <Stack.Screen
-          name="notes/create"
-          options={{
-            headerShown: true,
-            title: "New note",
-            presentation: "modal",
-          }}
-        />
-        <Stack.Screen
-          name="notes/[id]"
-          options={{ headerShown: true, title: "Note" }}
-        />
+        {/* The editor animates itself out of the card it was opened from. */}
+        <Stack.Screen name="notes/create" options={editorOptions} />
+        <Stack.Screen name="notes/[id]" options={editorOptions} />
         <Stack.Screen
           name="settings"
           options={{ headerShown: true, title: "Settings" }}
         />
+        <Stack.Screen name="tags" options={{ headerShown: true, title: "Tags" }} />
       </Stack>
+    </BottomSheetModalProvider>
     </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   errorContainer: {
     flex: 1,
     justifyContent: "center",

@@ -1,13 +1,15 @@
 import type { BottomTabBarProps } from "expo-router/js-tabs";
+import { House, LibraryBig, NotebookPen, Search } from "lucide-react-native";
 import {
   Pressable,
   StyleSheet,
-  Text,
   View,
   useColorScheme,
 } from "react-native";
 
 import { darkColors, lightColors } from "@/theme/colors";
+
+const ICONS = { index: House, library: LibraryBig, notes: NotebookPen, search: Search };
 
 export function FloatingTabBar({
   state,
@@ -54,6 +56,9 @@ export function FloatingTabBar({
             emitter.emit({ type: "tabLongPress", target: route.key });
           };
 
+          const Icon = ICONS[route.name as keyof typeof ICONS];
+          const color = isFocused ? colors.primary : colors.textSecondary;
+
           return (
             <Pressable
               key={route.key}
@@ -67,14 +72,7 @@ export function FloatingTabBar({
                 isFocused && { backgroundColor: colors.primaryLight },
               ]}
             >
-              <Text
-                style={[
-                  styles.label,
-                  { color: isFocused ? colors.primary : colors.textSecondary },
-                ]}
-              >
-                {label}
-              </Text>
+              {Icon && <Icon size={24} color={color} />}
             </Pressable>
           );
         })}
@@ -106,9 +104,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 22,
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: "600",
   },
 });

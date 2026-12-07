@@ -2,6 +2,7 @@ import { BookService } from "@/application/book.service";
 import { NoteService } from "@/application/note.service";
 import { TagService } from "@/application/tag.service";
 import { SearchService } from "@/application/search.service";
+import { SettingsService } from "@/application/settings.service";
 
 import { initializeDatabase } from "@/infrastructure/database/db";
 
@@ -11,6 +12,7 @@ import { SQLiteNoteRepository } from "@/infrastructure/database/repositories/sql
 import { SQLiteNoteTagRepository } from "@/infrastructure/database/repositories/sqlite-note-tag.repository";
 import { SQLiteTagRepository } from "@/infrastructure/database/repositories/sqlite-tag.repository";
 import { SQLiteSearchRepository } from "@/infrastructure/database/repositories/sqlite-search.repository";
+import { SQLiteSettingsRepository } from "@/infrastructure/database/repositories/sqlite-settings.repository";
 
 import {
   deleteImage,
@@ -24,6 +26,7 @@ interface ServiceInstances {
   noteService: NoteService;
   tagService: TagService;
   searchService: SearchService;
+  settingsService: SettingsService;
 }
 
 let services: ServiceInstances | null = null;
@@ -51,6 +54,9 @@ export const container = {
   },
   get searchService(): SearchService {
     return getServices().searchService;
+  },
+  get settingsService(): SettingsService {
+    return getServices().settingsService;
   },
 };
 
@@ -88,6 +94,7 @@ export async function initializeContainer(): Promise<typeof container> {
           ),
           tagService: new TagService(tagRepository),
           searchService: new SearchService(new SQLiteSearchRepository()),
+          settingsService: new SettingsService(new SQLiteSettingsRepository()),
         };
 
         return services.searchService.ensureIndex().catch((error: unknown) => {
