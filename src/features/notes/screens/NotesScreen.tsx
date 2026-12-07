@@ -4,7 +4,7 @@ import { useCallback, useRef, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 
 import { Sheet, SheetRow, type SheetRef, openSheet } from "@/components/Sheet";
-import { Chip, EmptyState, Fab, Header, Screen, SearchBar, TAB_BAR_SPACE } from "@/components/ui";
+import { Chip, EmptyState, Fab, Header, Screen, SearchBar, SettingsButton, TAB_BAR_SPACE } from "@/components/ui";
 import { showError } from "@/features/books/book-ui";
 import { useBooks } from "@/features/books/hooks/useBooks";
 import { NoteGrid } from "@/features/notes/components/NoteGrid";
@@ -40,7 +40,7 @@ export default function NotesScreen() {
 
   return (
     <Screen>
-      <Header title="Notes" />
+      <Header title="Notes" right={<SettingsButton />} />
       <SearchBar value={query} onChangeText={setQuery} placeholder="Search your notes" />
       <View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>

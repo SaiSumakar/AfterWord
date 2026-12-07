@@ -1,10 +1,10 @@
 import { router, useFocusEffect } from "expo-router";
-import { Plus, Settings } from "lucide-react-native";
+import { Plus } from "lucide-react-native";
 import { useCallback, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { type SheetRef, openSheet } from "@/components/Sheet";
-import { AppText, Button, EmptyState, Header, IconButton, Screen, TAB_BAR_SPACE } from "@/components/ui";
+import { AppText, Button, EmptyState, Header, IconButton, Screen, SettingsButton, TAB_BAR_SPACE } from "@/components/ui";
 import type { Book } from "@/domain/entities/book";
 import { showError } from "@/features/books/book-ui";
 import { BookCover } from "@/features/books/components/BookCover";
@@ -54,7 +54,7 @@ export default function HomeScreen() {
     <Screen>
       <Header
         title={greeting()}
-        right={<IconButton icon={Settings} label="Settings" onPress={() => router.push("/settings")} />}
+        right={<SettingsButton />}
       />
       {loaded && (
         <ScrollView contentContainerStyle={styles.content}>

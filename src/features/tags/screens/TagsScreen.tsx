@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Alert, Keyboard, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { Sheet, SheetInput, type SheetRef, openSheet } from "@/components/Sheet";
-import { AppText, Button } from "@/components/ui";
+import { AppText, BackButton, Button, Header, Screen } from "@/components/ui";
 import type { Tag } from "@/domain/entities/tag";
 import { showError } from "@/features/books/book-ui";
 import { useTags } from "@/features/tags/hooks/useTags";
@@ -56,7 +56,8 @@ export default function TagsScreen() {
     ]);
 
   return (
-    <View style={[styles.flex, { backgroundColor: colors.background }]}>
+    <Screen>
+      <Header title="Tags" left={<BackButton />} />
       <ScrollView contentContainerStyle={styles.content}>
         {tags.map((tag) => (
           <Pressable key={tag.id} accessibilityRole="button" onPress={() => open(tag)} style={styles.row}>
@@ -98,12 +99,11 @@ export default function TagsScreen() {
         <Button title="Save" disabled={!name.trim()} onPress={save} />
         {editing && <Button secondary title="Delete tag" onPress={() => remove(editing)} />}
       </Sheet>
-    </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
   content: { padding: spacing.base, gap: spacing.md },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 44 },
   dot: { width: 12, height: 12, borderRadius: radius.full },

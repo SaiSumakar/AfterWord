@@ -4,7 +4,7 @@ import { ChevronRight, Hash } from "lucide-react-native";
 import { useCallback } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
-import { AppText, Chip } from "@/components/ui";
+import { AppText, BackButton, Chip, Header, Screen } from "@/components/ui";
 import type { ReadingFontSize, Theme } from "@/domain/settings/setting.types";
 import { showError } from "@/features/books/book-ui";
 import {
@@ -41,10 +41,9 @@ export default function SettingsScreen() {
   const card = [styles.card, { backgroundColor: colors.surface, borderColor: colors.border }];
 
   return (
-    <ScrollView
-      style={{ backgroundColor: colors.background }}
-      contentContainerStyle={styles.content}
-    >
+    <Screen>
+      <Header title="Settings" left={<BackButton />} />
+    <ScrollView contentContainerStyle={styles.content}>
       <AppText variant="bodySmall" muted>
         Appearance
       </AppText>
@@ -100,6 +99,7 @@ export default function SettingsScreen() {
         </AppText>
       </View>
     </ScrollView>
+    </Screen>
   );
 }
 

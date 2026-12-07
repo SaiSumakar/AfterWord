@@ -3,12 +3,21 @@ import { router } from "expo-router";
 import { useRef } from "react";
 import { Linking, StyleSheet, View } from "react-native";
 
-import { AppText, Button, EmptyState } from "@/components/ui";
+import { AppText, BackButton, Button, EmptyState, Header, Screen } from "@/components/ui";
 import { radius } from "@/theme/radius";
 import { spacing } from "@/theme/spacing";
 import { useColors } from "@/theme/useColors";
 
 export default function ScanScreen() {
+  return (
+    <Screen>
+      <Header title="Scan barcode" left={<BackButton />} />
+      <Scanner />
+    </Screen>
+  );
+}
+
+function Scanner() {
   const colors = useColors();
   const [permission, requestPermission] = useCameraPermissions();
   const done = useRef(false);

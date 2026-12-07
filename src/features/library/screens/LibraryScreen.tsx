@@ -14,6 +14,7 @@ import {
   IconButton,
   Screen,
   SearchBar,
+  SettingsButton,
   TAB_BAR_SPACE,
 } from "@/components/ui";
 import { BOOK_STATUSES, type BookStatus } from "@/domain/entities/book";
@@ -50,15 +51,18 @@ export default function LibraryScreen() {
     <Screen>
       <Header
         title="Library"
-        right={
-          <IconButton
-            icon={grid ? List : LayoutGrid}
-            label={grid ? "Show as list" : "Show as grid"}
-            onPress={() => setGrid(!grid)}
-          />
-        }
+        right={<SettingsButton />}
       />
-      <SearchBar value={query} onChangeText={setQuery} placeholder="Search title or author" />
+      <View style={styles.searchRow}>
+        <View style={styles.flex}>
+          <SearchBar value={query} onChangeText={setQuery} placeholder="Search title or author" />
+        </View>
+        <IconButton
+          icon={grid ? List : LayoutGrid}
+          label={grid ? "Show as list" : "Show as grid"}
+          onPress={() => setGrid(!grid)}
+        />
+      </View>
       <View>
         <ScrollView
           horizontal
@@ -132,6 +136,7 @@ export default function LibraryScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   pressed: { opacity: 0.6 },
+  searchRow: { flexDirection: "row", alignItems: "center", paddingRight: spacing.sm },
   chips: { gap: spacing.sm, padding: spacing.base },
   content: { paddingHorizontal: spacing.base, paddingBottom: TAB_BAR_SPACE + spacing["5xl"] },
   grid: { flexDirection: "row", flexWrap: "wrap", columnGap: "3.5%", rowGap: spacing.lg },

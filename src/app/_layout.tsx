@@ -134,7 +134,8 @@ export default function RootLayout() {
       <Stack
         screenOptions={{
           headerShown: false,
-          animation: "slide_from_right",
+          animation: "fade",
+          animationDuration: 200,
           // Without this the window colour shows through during a transition.
           contentStyle: { backgroundColor: colors.background },
         }}
@@ -142,17 +143,11 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="books/add" />
         <Stack.Screen name="books/[id]" />
-        <Stack.Screen
-          name="books/scan"
-          options={{ headerShown: true, title: "Scan barcode" }}
-        />
+        <Stack.Screen name="books/scan" />
         <Stack.Screen name="notes/create" />
         <Stack.Screen name="notes/[id]" />
-        <Stack.Screen
-          name="settings"
-          options={{ headerShown: true, title: "Settings" }}
-        />
-        <Stack.Screen name="tags" options={{ headerShown: true, title: "Tags" }} />
+        <Stack.Screen name="settings" />
+        <Stack.Screen name="tags" />
       </Stack>
     </ThemeProvider>
     </KeyboardProvider>

@@ -1,4 +1,5 @@
-import { Search, X, type LucideIcon } from "lucide-react-native";
+import { router } from "expo-router";
+import { ArrowLeft, Search, Settings, X, type LucideIcon } from "lucide-react-native";
 import type { ComponentRef, ReactNode, Ref } from "react";
 import {
   Pressable,
@@ -95,6 +96,14 @@ export function IconButton({
       <Icon size={iconSize.lg} color={color ?? colors.textPrimary} />
     </Pressable>
   );
+}
+
+export function BackButton() {
+  return <IconButton icon={ArrowLeft} label="Back" onPress={() => router.back()} />;
+}
+
+export function SettingsButton() {
+  return <IconButton icon={Settings} label="Settings" onPress={() => router.push("/settings")} />;
 }
 
 export function Button({

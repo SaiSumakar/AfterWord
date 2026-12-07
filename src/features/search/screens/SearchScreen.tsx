@@ -2,7 +2,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState, type ComponentRef } from "react";
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 
-import { AppText, EmptyState, Header, Screen, SearchBar, TAB_BAR_SPACE } from "@/components/ui";
+import { AppText, EmptyState, Header, Screen, SearchBar, SettingsButton, TAB_BAR_SPACE } from "@/components/ui";
 import { container } from "@/di/container";
 import type { SearchResults } from "@/domain/repositories/search.repository";
 import { showError } from "@/features/books/book-ui";
@@ -36,7 +36,7 @@ export default function SearchScreen() {
 
   return (
     <Screen>
-      <Header title="Search" />
+      <Header title="Search" right={<SettingsButton />} />
       <SearchBar inputRef={input} value={query} onChangeText={setQuery} placeholder="Search books and notes" />
       <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.content}>
         {!query.trim() && <EmptyState title="Find a book or a thought" />}
