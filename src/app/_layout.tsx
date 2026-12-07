@@ -18,6 +18,7 @@ import { StyleSheet, Text, View, useColorScheme } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 
+import { DialogHost } from "@/components/Dialog";
 import { initializeContainer } from "@/di/container";
 import { useBookStore } from "@/features/books/stores/book.store";
 import { useNoteStore } from "@/features/notes/stores/note.store";
@@ -158,6 +159,7 @@ export default function RootLayout() {
         <Stack.Screen name="settings" />
         <Stack.Screen name="tags" />
       </Stack>
+      <DialogHost />
     </ThemeProvider>
     </KeyboardProvider>
     </GestureHandlerRootView>

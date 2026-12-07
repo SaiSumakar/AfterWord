@@ -1,5 +1,5 @@
-import { Alert } from "react-native";
 
+import { showDialog } from "@/components/Dialog";
 import type { BookStatus } from "@/domain/entities/book";
 import { getImageUri } from "@/infrastructure/storage/image-storage";
 
@@ -15,10 +15,7 @@ export function coverUri(cover: string): string {
 }
 
 export function showError(error: unknown) {
-  // The alert shows the friendly message; the terminal needs the underlying cause.
+  // The dialog shows the friendly message; the terminal needs the underlying cause.
   console.warn(error, (error as { cause?: unknown } | null)?.cause);
-  Alert.alert(
-    "Something went wrong",
-    error instanceof Error ? error.message : String(error),
-  );
+  showDialog("Something went wrong", error instanceof Error ? error.message : String(error));
 }

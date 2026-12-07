@@ -1,6 +1,6 @@
+import { showDialog } from "@/components/Dialog";
 import * as Network from "expo-network";
 import { router } from "expo-router";
-import { Alert } from "react-native";
 
 /** Open the barcode scanner. Looking up a scanned ISBN is the one thing that needs internet. */
 export async function openScanner() {
@@ -8,7 +8,7 @@ export async function openScanner() {
     (): Network.NetworkState => ({}),
   );
   if (isConnected === false || isInternetReachable === false) {
-    Alert.alert("You're offline", "Connect to the internet to scan a book by ISBN.", [
+    showDialog("You're offline", "Connect to the internet to scan a book by ISBN.", [
       { text: "Enter manually", onPress: () => router.push("/books/add") },
       { text: "OK", style: "cancel" },
     ]);

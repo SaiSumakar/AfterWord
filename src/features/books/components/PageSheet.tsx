@@ -1,6 +1,7 @@
 import { useState, type Ref } from "react";
-import { Alert, Keyboard } from "react-native";
+import { Keyboard } from "react-native";
 
+import { showDialog } from "@/components/Dialog";
 import { Sheet, SheetInput, type SheetRef } from "@/components/Sheet";
 import { AppText, Button } from "@/components/ui";
 import type { Book } from "@/domain/entities/book";
@@ -32,7 +33,7 @@ export function PageSheet({
     onDone(
       askFinished
         ? () =>
-            Alert.alert("Mark as finished?", `You reached the last page of ${book.title}.`, [
+            showDialog("Mark as finished?", `You reached the last page of ${book.title}.`, [
               { text: "Not yet", style: "cancel" },
               { text: "Finished", onPress: () => updateBook({ id: book.id, status: "FINISHED" }).catch(showError) },
             ])

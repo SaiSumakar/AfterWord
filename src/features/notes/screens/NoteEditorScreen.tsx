@@ -4,9 +4,9 @@ import { router, useLocalSearchParams, useNavigation, usePreventRemove } from "e
 import { ArrowLeft, Camera, Hash, ImagePlus, Images, Plus, Quote, Trash2, X, BookOpen } from "lucide-react-native";
 import { useEffect, useEffectEvent, useRef, useState, type ComponentRef } from "react";
 import {
-  Alert,
   AppState,
   Keyboard,
+  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -21,8 +21,9 @@ import {
 } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { showDialog } from "@/components/Dialog";
 import { Sheet, SheetInput, SheetRow, type SheetRef, openSheet, useSheetOpen } from "@/components/Sheet";
-import { Chip, IconButton, Screen } from "@/components/ui";
+import { AppText, Chip, IconButton, Screen } from "@/components/ui";
 import type { NoteWithDetails } from "@/domain/entities/note";
 import { showError } from "@/features/books/book-ui";
 import { useBooks } from "@/features/books/hooks/useBooks";
@@ -90,7 +91,7 @@ const snapshot = (d: Omit<Draft, "noteId" | "bookId">) =>
   JSON.stringify([d.title, d.body, d.quotes, d.page, d.tagIds, d.photos.map((p) => p.uri)]);
 
 function reportFailedSave(error: unknown, draft: Draft) {
-  Alert.alert("Note not saved", error instanceof Error ? error.message : String(error), [
+  showDialog("Note not saved", error instanceof Error ? error.message : String(error), [
     { text: "Discard changes", style: "destructive" },
     {
       text: "Reopen",
@@ -150,6 +151,7 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
   );
   const [showPage, setShowPage] = useState(!!start.page);
   const [newTag, setNewTag] = useState("");
+  const [tagError, setTagError] = useState("");
   const [viewing, setViewing] = useState<number | null>(null);
   const [persisted, setPersisted] = useState(!!note);
   const [saved, setSaved] = useState(() => snapshot(stored));
@@ -250,7 +252,7 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
       );
       setLeaving(data.action);
     } catch (error) {
-      Alert.alert("Note not saved", error instanceof Error ? error.message : String(error), [
+      showDialog("Note not saved", error instanceof Error ? error.message : String(error), [
         { text: "Keep editing", style: "cancel" },
         { text: "Discard changes", style: "destructive", onPress: () => setLeaving(data.action) },
       ]);
@@ -262,7 +264,7 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
   }, [leaving, navigation]);
 
   const remove = () =>
-    Alert.alert("Delete this note?", "It cannot be undone.", [
+    showDialog("Delete this note?", "It cannot be undone.", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Delete",
@@ -283,7 +285,10 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
   const pickPhotos = async (source: "camera" | "library") => {
     try {
       if (source === "camera" && !(await ImagePicker.requestCameraPermissionsAsync()).granted) {
-        return Alert.alert("Camera access is off", "Allow it in your device settings.");
+        return showDialog("Camera access is off", "Allow it in your device settings.", [
+          { text: "Not now", style: "cancel" },
+          { text: "Open settings", onPress: () => void Linking.openSettings() },
+        ]);
       }
       const result =
         source === "camera"
@@ -307,7 +312,7 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
   const removeQuote = (index: number) => {
     const clear = () => setQuotes((list) => list.filter((_, i) => i !== index));
     if (!quotes[index].trim()) return clear();
-    Alert.alert("Remove this quote?", undefined, [
+    showDialog("Remove this quote?", undefined, [
       { text: "Cancel", style: "cancel" },
       { text: "Remove", style: "destructive", onPress: clear },
     ]);
@@ -326,7 +331,9 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
       toggleTag(tag.id);
       setNewTag("");
     } catch (error) {
-      showError(error);
+      // Shown in the sheet: a dialog would wait for it to close.
+      console.warn(error);
+      setTagError(error instanceof Error ? error.message : String(error));
     }
   };
 
@@ -488,14 +495,21 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
           />
         ))}
       </Sheet>
-      <Sheet ref={tagSheet} title="Tags" onDismiss={() => setNewTag("")}>
+      <Sheet ref={tagSheet} title="Tags" onDismiss={() => {
+        setNewTag("");
+        setTagError("");
+      }}>
         <SheetInput
           value={newTag}
-          onChangeText={setNewTag}
+          onChangeText={(value) => {
+            setNewTag(value);
+            setTagError("");
+          }}
           placeholder="New tag"
           returnKeyType="done"
           onSubmitEditing={() => newTag.trim() && addTag()}
         />
+        {!!tagError && <AppText muted accessibilityLiveRegion="polite">{tagError}</AppText>}
         {newTag.trim() !== "" && <SheetRow icon={Plus} label={`Create "${newTag.trim()}"`} onPress={addTag} />}
         {tags.map((t) => (
           <SheetRow key={t.id} label={t.name} selected={tagIds.includes(t.id)} onPress={() => toggleTag(t.id)} />

@@ -111,6 +111,7 @@ export function Button({
   onPress,
   icon: Icon,
   secondary,
+  destructive,
   disabled,
   style,
 }: {
@@ -118,11 +119,13 @@ export function Button({
   onPress: () => void;
   icon?: LucideIcon;
   secondary?: boolean;
+  destructive?: boolean;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const colors = useColors();
-  const color = secondary ? colors.primary : colors.textInverse;
+  const color = destructive ? colors.error : secondary ? colors.primary : colors.textInverse;
+  const background = destructive ? colors.errorBackground : secondary ? colors.primaryLight : colors.primary;
   return (
     <Pressable
       accessibilityRole="button"
@@ -131,7 +134,7 @@ export function Button({
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        { backgroundColor: secondary ? colors.primaryLight : colors.primary },
+        { backgroundColor: background },
         (pressed || disabled) && styles.pressed,
         style,
       ]}

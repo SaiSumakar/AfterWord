@@ -1,7 +1,8 @@
 import { Plus } from "lucide-react-native";
 import { useRef, useState } from "react";
-import { Alert, Keyboard, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Keyboard, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
+import { showDialog } from "@/components/Dialog";
 import { Sheet, SheetInput, type SheetRef, openSheet } from "@/components/Sheet";
 import { AppText, BackButton, Button, Header, Screen } from "@/components/ui";
 import type { Tag } from "@/domain/entities/tag";
@@ -18,12 +19,14 @@ export default function TagsScreen() {
   const [editing, setEditing] = useState<Tag | null>(null);
   const [name, setName] = useState("");
   const [color, setColor] = useState<string | null>(null);
+  const [error, setError] = useState("");
   const sheet = useRef<SheetRef>(null);
 
   const open = (tag: Tag | null) => {
     setEditing(tag);
     setName(tag?.name ?? "");
     setColor(tag?.color ?? null);
+    setError("");
     openSheet(sheet);
   };
 
@@ -34,18 +37,19 @@ export default function TagsScreen() {
       else await createTag({ name, color });
       sheet.current?.dismiss();
     } catch (error) {
-      showError(error);
+      // Shown in the sheet: a dialog would wait for it to close.
+      console.warn(error);
+      setError(error instanceof Error ? error.message : String(error));
     }
   };
 
   const remove = (tag: Tag) =>
-    Alert.alert(`Delete "${tag.name}"?`, "It is removed from all notes. The notes stay.", [
+    showDialog(`Delete "${tag.name}"?`, "It is removed from all notes. The notes stay.", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Delete",
         style: "destructive",
         onPress: () => {
-          sheet.current?.dismiss();
           deleteTag(tag.id).catch(showError);
         },
       },
@@ -68,11 +72,15 @@ export default function TagsScreen() {
       <Sheet ref={sheet} title={editing ? "Edit tag" : "New tag"}>
         <SheetInput
           value={name}
-          onChangeText={setName}
+          onChangeText={(value) => {
+            setName(value);
+            setError("");
+          }}
           placeholder="Tag name"
           autoFocus={!editing}
           returnKeyType="done"
         />
+        {!!error && <AppText muted accessibilityLiveRegion="polite">{error}</AppText>}
         <View style={styles.colors}>
           {TAG_COLORS.map((value) => (
             <View key={value} style={styles.swatchCell}>
@@ -93,7 +101,7 @@ export default function TagsScreen() {
           ))}
         </View>
         <Button title="Save" disabled={!name.trim()} onPress={save} />
-        {editing && <Button secondary title="Delete tag" onPress={() => remove(editing)} />}
+        {editing && <Button secondary title="Delete tag" onPress={() => sheet.current?.dismiss(() => remove(editing))} />}
       </Sheet>
     </Screen>
   );

@@ -1,9 +1,10 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { ArrowLeft, EllipsisVertical, Pencil, Plus, Trash2 } from "lucide-react-native";
 import { useRef, useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { showDialog } from "@/components/Dialog";
 import { Sheet, SheetRow, type SheetRef, openSheet } from "@/components/Sheet";
 import {
   AppText,
@@ -55,7 +56,7 @@ export default function BookDetailsScreen() {
   }
 
   const confirmDelete = () => {
-    Alert.alert(
+    showDialog(
       "Delete this book?",
       `This deletes the book and its ${bookNotes.length} note(s). It cannot be undone.`,
       [
