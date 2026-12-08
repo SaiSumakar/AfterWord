@@ -5,6 +5,7 @@ import type {
   SearchResults,
 } from "@/domain/repositories/search.repository";
 import { htmlToText } from "@/shared/utils/html-to-text";
+import { rejoinAuthors } from "@/shared/utils/rejoin-authors";
 
 import { getDatabase } from "../db";
 import { notes } from "../schema/notes";
@@ -73,8 +74,12 @@ export class SQLiteSearchRepository implements SearchRepository {
         title: string;
         authors: string;
         cover_image_uri: string | null;
+        title_marked: string;
+        authors_marked: string;
       }>(sql`
-        SELECT b.id, b.title, b.authors, b.cover_image_uri
+        SELECT b.id, b.title, b.authors, b.cover_image_uri,
+               highlight(books_fts, 1, '[[', ']]') AS title_marked,
+               highlight(books_fts, 2, '[[', ']]') AS authors_marked
         FROM books_fts
         JOIN books b ON b.id = books_fts.book_id
         WHERE books_fts MATCH ${query}
@@ -101,12 +106,17 @@ export class SQLiteSearchRepository implements SearchRepository {
     ]);
 
     return {
-      books: bookRows.map((r) => ({
-        id: r.id,
-        title: r.title,
-        authors: JSON.parse(r.authors) as string[],
-        coverImageUri: r.cover_image_uri,
-      })),
+      books: bookRows.map((r) => {
+        const authors = JSON.parse(r.authors) as string[];
+        return {
+          id: r.id,
+          title: r.title,
+          authors,
+          coverImageUri: r.cover_image_uri,
+          titleMarked: r.title_marked,
+          authorsMarked: rejoinAuthors(r.authors_marked ?? "", authors),
+        };
+      }),
       notes: noteRows.map((r) => ({
         id: r.id,
         bookId: r.book_id,

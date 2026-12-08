@@ -310,12 +310,10 @@ export function SearchBar({
   value,
   onChangeText,
   placeholder,
-  inputRef,
 }: {
   value: string;
   onChangeText: (value: string) => void;
   placeholder: string;
-  inputRef?: Ref<ComponentRef<typeof TextInput>>;
 }) {
   const colors = useColors();
   return (
@@ -326,7 +324,6 @@ export function SearchBar({
         onChangeText={onChangeText}
         placeholder={placeholder}
         accessibilityLabel={placeholder}
-        ref={inputRef}
         returnKeyType="search"
         style={styles.searchInput}
       />
@@ -369,7 +366,7 @@ export function EmptyState({
         {title}
       </AppText>
       {message && (
-        <AppText muted style={styles.center}>
+        <AppText variant="bodySmall" muted style={styles.center}>
           {message}
         </AppText>
       )}

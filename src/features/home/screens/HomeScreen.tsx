@@ -65,9 +65,6 @@ export default function HomeScreen() {
   return (
     <Screen>
       <Header title={greeting()} right={<SettingsButton />} />
-      <AppText muted style={styles.date}>
-        {new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
-      </AppText>
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: tabBarSpace }]}>
         {books.length === 0 && (
           <EmptyState logo title="Add your first book" message="Then keep every thought you have while reading it.">
@@ -231,8 +228,7 @@ function NoteCards({ picks, books }: { picks: ReturnType<typeof dailyNotes>; boo
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   pressed: pressFeedback.dim,
-  date: { paddingHorizontal: spacing.base, marginTop: -spacing.sm, marginBottom: spacing.base },
-  content: { gap: spacing.xl },
+  content: { gap: spacing.xl, paddingTop: spacing.sm },
   inset: { marginHorizontal: spacing.base },
   section: { gap: spacing.md },
   shelf: { gap: spacing.md, paddingHorizontal: spacing.base },

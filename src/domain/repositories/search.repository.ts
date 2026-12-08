@@ -3,6 +3,10 @@ export interface BookSearchResult {
   title: string;
   authors: string[];
   coverImageUri: string | null;
+  /** The title with hits wrapped in [[ and ]]. */
+  titleMarked: string;
+  /** The authors, comma separated, with hits wrapped in [[ and ]]. */
+  authorsMarked: string;
 }
 
 export interface NoteSearchResult {

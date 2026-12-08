@@ -34,7 +34,11 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  SafeAreaProvider,
+  useSafeAreaInsets,
+  type EdgeInsets,
+} from "react-native-safe-area-context";
 import { create } from "zustand";
 
 import { duration, pressed as pressFeedback } from "@/theme/motion";
@@ -68,6 +72,13 @@ export function openSheet(ref: RefObject<SheetRef | null>) {
   void KeyboardController.dismiss().then(() => ref.current?.present());
 }
 
+/** Reports the insets of the window it is rendered in. */
+function ReportInsets({ onInsets }: { onInsets: (insets: EdgeInsets) => void }) {
+  const { top, bottom, left, right } = useSafeAreaInsets();
+  useEffect(() => onInsets({ top, bottom, left, right }), [top, bottom, left, right, onInsets]);
+  return null;
+}
+
 export function Sheet({
   ref,
   title,
@@ -81,7 +92,11 @@ export function Sheet({
   onDismiss?: () => void;
 }) {
   const colors = useColors();
-  const insets = useSafeAreaInsets();
+  // A Modal is its own window on Android, so its insets are measured inside it.
+  // The app's are only a first guess until then.
+  const appInsets = useSafeAreaInsets();
+  const [modalInsets, setModalInsets] = useState<EdgeInsets | null>(null);
+  const insets = modalInsets ?? appInsets;
   // Only used to cap very tall sheets; movement follows `keyboard` frame by frame.
   const keyboardHeight = useKeyboardState((state) => (state.isVisible ? state.height : 0));
   const keyboard = useReanimatedKeyboardAnimation(); // height is negative when open
@@ -162,51 +177,54 @@ export function Sheet({
       navigationBarTranslucent
       onRequestClose={close}
     >
-      <View style={styles.root}>
-        <Animated.View
-          style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay }, backdrop]}
-        />
-        <Pressable accessibilityLabel="Close" style={styles.flex} onPress={close} />
-        <Animated.View
-          onLayout={(event) => {
-            height.set(event.nativeEvent.layout.height);
-            if (!closing.current) show();
-          }}
-          style={[
-            styles.panel,
-            {
-              backgroundColor: colors.surface,
-              maxHeight: window.height - insets.top - keyboardHeight,
-            },
-            slide,
-          ]}
-        >
-          {/* Continues the sheet downwards, so no gap can show above the keyboard. */}
-          <View style={[styles.skirt, { backgroundColor: colors.surface }]} />
-          <View
-            style={styles.header}
-            onStartShouldSetResponder={() => true}
-            onResponderGrant={({ nativeEvent }) =>
-              start.set({ y: nativeEvent.pageY, time: nativeEvent.timestamp })
-            }
-            onResponderMove={({ nativeEvent }) =>
-              progress.set(1 - Math.max(nativeEvent.pageY - start.get().y, 0) / height.get())
-            }
-            onResponderRelease={onDragEnd}
-            onResponderTerminate={springBack}
+      <SafeAreaProvider>
+        <ReportInsets onInsets={setModalInsets} />
+        <View style={styles.root}>
+          <Animated.View
+            style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay }, backdrop]}
+          />
+          <Pressable accessibilityLabel="Close" style={styles.flex} onPress={close} />
+          <Animated.View
+            onLayout={(event) => {
+              height.set(event.nativeEvent.layout.height);
+              if (!closing.current) show();
+            }}
+            style={[
+              styles.panel,
+              {
+                backgroundColor: colors.surface,
+                maxHeight: window.height - insets.top - keyboardHeight,
+              },
+              slide,
+            ]}
           >
-            <View style={[styles.handle, { backgroundColor: colors.borderStrong }]} />
-            <AppText variant="sectionTitle">{title}</AppText>
-          </View>
-          <ScrollView
-            style={styles.scroll}
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.base }]}
-          >
-            {children}
-          </ScrollView>
-        </Animated.View>
-      </View>
+            {/* Continues the sheet downwards, so no gap can show above the keyboard. */}
+            <View style={[styles.skirt, { backgroundColor: colors.surface }]} />
+            <View
+              style={styles.header}
+              onStartShouldSetResponder={() => true}
+              onResponderGrant={({ nativeEvent }) =>
+                start.set({ y: nativeEvent.pageY, time: nativeEvent.timestamp })
+              }
+              onResponderMove={({ nativeEvent }) =>
+                progress.set(1 - Math.max(nativeEvent.pageY - start.get().y, 0) / height.get())
+              }
+              onResponderRelease={onDragEnd}
+              onResponderTerminate={springBack}
+            >
+              <View style={[styles.handle, { backgroundColor: colors.borderStrong }]} />
+              <AppText variant="sectionTitle">{title}</AppText>
+            </View>
+            <ScrollView
+              style={styles.scroll}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.base }]}
+            >
+              {children}
+            </ScrollView>
+          </Animated.View>
+        </View>
+      </SafeAreaProvider>
     </Modal>
   );
 }

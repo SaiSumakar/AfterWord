@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from "expo-router";
-import { useCallback, useRef, useState, type ComponentRef } from "react";
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { AppText, Card, EmptyState, Header, Screen, SearchBar, SettingsButton, useTabBarSpace } from "@/components/ui";
 import { container } from "@/di/container";
@@ -14,69 +14,86 @@ import { spacing } from "@/theme/spacing";
 import { fontFamily } from "@/theme/typography";
 import { useColors } from "@/theme/useColors";
 
-export default function SearchScreen() {
-  const colors = useColors();
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<SearchResults | null>(null);
+/** How long typing must pause before searching, so results do not flicker. */
+const DEBOUNCE_MS = 250;
 
+/** Text with [[ ]] hit markers, the hits drawn in the accent colour. */
+function Marked({ text, variant, muted, ...props }: { text: string } & React.ComponentProps<typeof AppText>) {
+  const colors = useColors();
+  return (
+    <AppText variant={variant} muted={muted} {...props}>
+      {/* Every odd piece is a hit. */}
+      {text.split(/\[\[|\]\]/).map((piece, index) => (
+        <AppText
+          key={index}
+          variant={variant}
+          muted={muted}
+          style={index % 2 ? { color: colors.primaryText, fontFamily: fontFamily.app.bold } : undefined}
+        >
+          {piece}
+        </AppText>
+      ))}
+    </AppText>
+  );
+}
+
+export default function SearchScreen() {
+  const [query, setQuery] = useState("");
+  const [searched, setSearched] = useState("");
+  const [results, setResults] = useState<(SearchResults & { query: string }) | null>(null);
   const tabBarSpace = useTabBarSpace();
-  const input = useRef<ComponentRef<typeof TextInput>>(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setSearched(query.trim()), DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [query]);
 
   // Runs on every visit too, so edited or deleted notes do not linger in the results.
   useFocusEffect(useCallback(() => {
-    if (!query) input.current?.focus();
     let stale = false;
     container.searchService
-      .search(query)
-      .then((found) => !stale && setResults(found))
+      .search(searched)
+      .then((found) => !stale && setResults({ ...found, query: searched }))
       .catch(showError);
     return () => {
       stale = true;
     };
-  }, [query]));
+  }, [searched]));
 
-  const none = query.trim() && results && !results.books.length && !results.notes.length;
+  // Until the first search for this text lands, the last results stay up.
+  const shown = query.trim() ? results : null;
+  // Only once the results are for exactly this text, or "no matches" flashes before they land.
+  const none = !!shown && shown.query === query.trim() && !shown.books.length && !shown.notes.length;
 
   return (
     <Screen>
       <Header title="Search" right={<SettingsButton />} />
-      <SearchBar inputRef={input} value={query} onChangeText={setQuery} placeholder="Search books and notes" />
+      <SearchBar value={query} onChangeText={setQuery} placeholder="Search books and notes" />
       <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={[styles.content, { paddingBottom: tabBarSpace }]}>
         {!query.trim() && <EmptyState logo title="Find a book or a thought" />}
-        {none ? <EmptyState title="Nothing found" /> : null}
+        {none ? <EmptyState title="No matches this time" message="Try a different word or search for something else." /> : null}
 
-        {!!results?.books.length && <AppText variant="cardTitle">Books</AppText>}
-        {results?.books.map((book) => (
+        {!!shown?.books.length && <AppText variant="cardTitle">Books</AppText>}
+        {shown?.books.map((book) => (
           <Pressable
             key={book.id}
             accessibilityRole="button"
+            accessibilityLabel={`${book.title}, ${book.authors.join(", ")}`}
             onPress={() => router.push({ pathname: "/books/[id]", params: { id: book.id } })}
             style={({ pressed }) => [styles.row, pressed && styles.pressed]}
           >
             <BookCover title={book.title} cover={book.coverImageUri} width={bookCoverWidth.xs} />
             <View style={styles.flex}>
-              <AppText numberOfLines={1}>{book.title}</AppText>
-              <AppText variant="bodySmall" muted>
-                {book.authors.join(", ")}
-              </AppText>
+              <Marked numberOfLines={1} text={book.titleMarked} />
+              <Marked variant="bodySmall" muted text={book.authorsMarked} />
             </View>
           </Pressable>
         ))}
 
-        {!!results?.notes.length && <AppText variant="cardTitle">Notes</AppText>}
-        {results?.notes.map((note) => (
+        {!!shown?.notes.length && <AppText variant="cardTitle">Notes</AppText>}
+        {shown?.notes.map((note) => (
           <Card key={note.id} compact onPress={() => openNote({ id: note.id })} style={styles.note}>
-            {/* Matches arrive wrapped in [[ ]], so every odd piece is a hit. */}
-            <AppText>
-              {note.snippet.split(/\[\[|\]\]/).map((piece, index) => (
-                <AppText
-                  key={index}
-                  style={index % 2 ? { color: colors.primaryText, fontFamily: fontFamily.app.bold } : undefined}
-                >
-                  {piece}
-                </AppText>
-              ))}
-            </AppText>
+            <Marked text={note.snippet} />
             <AppText variant="caption" muted>
               {[note.bookTitle, note.pageNumber && `p. ${note.pageNumber}`].filter(Boolean).join(" · ")}
             </AppText>
