@@ -12,6 +12,7 @@ import {
   ThemeProvider,
 } from "expo-router/react-navigation";
 import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, View, useColorScheme } from "react-native";
@@ -115,6 +116,7 @@ export default function RootLayout() {
           { backgroundColor: colors.background },
         ]}
       >
+        <StatusBar style="auto" />
         <Text style={[styles.errorTitle, { color: colors.textPrimary }]}>
           Unable to start AfterWord
         </Text>
@@ -162,6 +164,8 @@ export default function RootLayout() {
         <Stack.Screen name="tags" />
       </Stack>
       <DialogHost />
+      {/* "auto" follows the in-app theme too: it overrides the colour scheme. */}
+      <StatusBar style="auto" />
     </ThemeProvider>
     </KeyboardProvider>
     </GestureHandlerRootView>

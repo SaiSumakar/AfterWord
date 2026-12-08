@@ -26,6 +26,8 @@ import { filterNotes, tagsOf } from "@/features/notes/filter-notes";
 import { NoteGrid } from "@/features/notes/components/NoteGrid";
 import { useNotes } from "@/features/notes/hooks/useNotes";
 import { openNote } from "@/features/notes/open-note";
+import { plural } from "@/shared/utils/plural";
+import { buttonSize } from "@/theme/sizes";
 import { spacing } from "@/theme/spacing";
 
 export default function BookDetailsScreen() {
@@ -38,6 +40,8 @@ export default function BookDetailsScreen() {
   const statusSheet = useRef<SheetRef>(null);
   const pageSheet = useRef<SheetRef>(null);
   const menuSheet = useRef<SheetRef>(null);
+  // Set while deleting, so the screen stays blank as it closes instead of saying "not found".
+  const [deleting, setDeleting] = useState(false);
 
   const book = books.find((b) => b.id === id);
   const bookNotes = notes
@@ -51,6 +55,7 @@ export default function BookDetailsScreen() {
     return (
       <Screen>
         <Header left={back} />
+        {!deleting && <EmptyState title="Book not found" message="It may have been deleted." />}
       </Screen>
     );
   }
@@ -58,7 +63,9 @@ export default function BookDetailsScreen() {
   const confirmDelete = () => {
     showDialog(
       "Delete this book?",
-      `This deletes the book and its ${bookNotes.length} note(s). It cannot be undone.`,
+      bookNotes.length
+        ? `This deletes the book and its ${plural(bookNotes.length, "note")}. It cannot be undone.`
+        : "This deletes the book. It cannot be undone.",
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -66,9 +73,11 @@ export default function BookDetailsScreen() {
           style: "destructive",
           onPress: async () => {
             try {
+              setDeleting(true);
               await deleteBook(id);
               router.back();
             } catch (error) {
+              setDeleting(false);
               showError(error);
             }
           },
@@ -83,14 +92,14 @@ export default function BookDetailsScreen() {
         left={back}
         right={<IconButton icon={EllipsisVertical} label="Book options" onPress={() => openSheet(menuSheet)} />}
       />
-      <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.content}>
+      <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={[styles.content, { paddingBottom: bottom + buttonSize.fab + spacing.base }]}>
         <View style={styles.hero}>
           <BookCover title={book.title} cover={book.coverImageUri} width={100} />
           <View style={styles.info}>
             <AppText variant="sectionTitle">{book.title}</AppText>
             <AppText muted>{book.authors.join(", ")}</AppText>
             <View style={styles.row}>
-              <Chip selected label={`${STATUS_LABELS[book.status]} ▾`} onPress={() => openSheet(statusSheet)} />
+              <Chip selected dropdown label={STATUS_LABELS[book.status]} onPress={() => openSheet(statusSheet)} />
             </View>
             <Pressable
               accessibilityRole="button"
@@ -121,7 +130,7 @@ export default function BookDetailsScreen() {
             {visible.length === 0 && <EmptyState title="No matching notes" />}
           </>
         ) : (
-          <EmptyState title="No thoughts yet" message="Tap + to write your first note on this book." />
+          <EmptyState logo title="No thoughts yet" message="Tap + to write your first note on this book." />
         )}
       </ScrollView>
 
@@ -153,6 +162,7 @@ export default function BookDetailsScreen() {
         />
         <SheetRow
           icon={Trash2}
+          destructive
           label="Delete book"
           onPress={() => menuSheet.current?.dismiss(confirmDelete)}
         />
@@ -162,7 +172,7 @@ export default function BookDetailsScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: spacing.md, paddingBottom: 120 },
+  content: { gap: spacing.md },
   pressed: { opacity: 0.6 },
   hero: { flexDirection: "row", gap: spacing.base, paddingHorizontal: spacing.base },
   info: { flex: 1, gap: spacing.sm },

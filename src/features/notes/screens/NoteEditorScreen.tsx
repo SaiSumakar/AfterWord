@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams, useNavigation, usePreventRemove } from "expo-router";
-import { ArrowLeft, Camera, Hash, ImagePlus, Images, Plus, Quote, Trash2, X, BookOpen } from "lucide-react-native";
+import { ArrowLeft, BookOpen, Camera, EllipsisVertical, Hash, ImagePlus, Images, Plus, Quote, Trash2, X } from "lucide-react-native";
 import { useEffect, useEffectEvent, useRef, useState, type ComponentRef } from "react";
 import {
   AppState,
@@ -163,6 +163,7 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
   const bookSheet = useRef<SheetRef>(null);
   const tagSheet = useRef<SheetRef>(null);
   const photoSheet = useRef<SheetRef>(null);
+  const menuSheet = useRef<SheetRef>(null);
 
   const isNew = !note;
   useEffect(() => {
@@ -172,7 +173,9 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
   }, [isNew]);
 
   const current = { title, body, quotes, page, tagIds, photos };
-  const dirty = snapshot(current) !== saved;
+  const currentSnapshot = snapshot(current);
+  const dirty = currentSnapshot !== saved;
+  const hasText = !!(title.trim() || body.trim() || joinQuotes(quotes));
 
   /**
    * Queues a write of unsaved changes. Throws straight away if the note cannot be
@@ -182,7 +185,6 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
     if (discarded.current || !dirty) return;
 
     const referenceText = joinQuotes(quotes);
-    const hasText = !!(title.trim() || body.trim() || referenceText);
     // Nothing typed or attached on a new note: leave without creating it.
     if (!noteId.current && !hasText && !photos.length && !tagIds.length && !page) return;
     if (!hasText && !photos.length) {
@@ -190,10 +192,10 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
     }
     const totalPages = books.find((b) => b.id === bookId)?.totalPages;
     if (page && !(Number.isInteger(Number(page)) && Number(page) > 0)) {
-      throw new Error("Page number must be a positive integer.");
+      throw new Error("Page number should be a whole number above 0.");
     }
     if (totalPages && Number(page) > totalPages) {
-      throw new Error(`Page number cannot exceed the book's total pages (${totalPages}).`);
+      throw new Error(`This book has only ${totalPages} pages.`);
     }
 
     const write = async () => {
@@ -205,10 +207,11 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
         tags: tagIds,
       };
       const imageUris = photos.filter((p) => !p.id).map((p) => p.uri);
+      const retainedImageIds = photos.flatMap((p) => p.id ?? []);
       const result = noteId.current
         ? await updateNoteWithImages({
             note: { id: noteId.current, ...fields },
-            retainedImageIds: photos.flatMap((p) => p.id ?? []),
+            retainedImageIds,
             imageUris,
           })
         : imageUris.length
@@ -217,7 +220,14 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
 
       noteId.current = result.id;
       setPersisted(true);
-      setPhotos(result.images);
+      // Autosave runs while editing: keep photos added or removed during this write.
+      const sent = new Set(imageUris);
+      setPhotos((list) => [
+        ...result.images.filter(
+          (image) => !retainedImageIds.includes(image.id) || list.some((p) => p.id === image.id),
+        ),
+        ...list.filter((p) => !p.id && !sent.has(p.uri)),
+      ]);
       setSaved(snapshot({ ...current, photos: result.images }));
     };
 
@@ -240,6 +250,25 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
     });
     return () => sub.remove();
   }, []);
+  // Autosave a stored note once typing pauses, so "Saved" stays true while it is open.
+  // A new note waits until it is left: once stored it can no longer change book.
+  useEffect(() => {
+    if (!dirty || !persisted) return;
+    const timer = setTimeout(() => void saveInBackground(), 1000);
+    return () => clearTimeout(timer);
+  }, [currentSnapshot, dirty, persisted]);
+
+  /** Deletes the note once any write in progress has finished, then runs `close`. */
+  const deleteNow = async (close: () => void) => {
+    try {
+      await queue.current.catch(() => {});
+      if (noteId.current) await deleteNote(noteId.current);
+      discarded.current = true;
+      close();
+    } catch (error) {
+      showError(error);
+    }
+  };
 
   // Leaving closes at once and saves behind. Only a note that cannot be saved holds the page.
   const [leaving, setLeaving] = useState<Parameters<typeof navigation.dispatch>[0] | null>(null);
@@ -252,6 +281,14 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
       );
       setLeaving(data.action);
     } catch (error) {
+      // Emptied after an autosave: the stored note would otherwise keep its old text.
+      if (noteId.current && !hasText && !photos.length) {
+        showDialog("Delete this empty note?", undefined, [
+          { text: "Keep editing", style: "cancel" },
+          { text: "Delete", style: "destructive", onPress: () => void deleteNow(() => setLeaving(data.action)) },
+        ]);
+        return;
+      }
       showDialog("Note not saved", error instanceof Error ? error.message : String(error), [
         { text: "Keep editing", style: "cancel" },
         { text: "Discard changes", style: "destructive", onPress: () => setLeaving(data.action) },
@@ -266,20 +303,7 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
   const remove = () =>
     showDialog("Delete this note?", "It cannot be undone.", [
       { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete",
-        style: "destructive",
-        onPress: async () => {
-          try {
-            await queue.current.catch(() => {});
-            if (noteId.current) await deleteNote(noteId.current);
-            discarded.current = true;
-            router.back();
-          } catch (error) {
-            showError(error);
-          }
-        },
-      },
+      { text: "Delete", style: "destructive", onPress: () => void deleteNow(() => router.back()) },
     ]);
 
   const pickPhotos = async (source: "camera" | "library") => {
@@ -340,6 +364,7 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
   const book = books.find((b) => b.id === bookId);
   const text = { color: colors.textPrimary };
   const noteText = { fontSize: noteSize, lineHeight: noteSize * 1.7 };
+  const active = (on: boolean) => (on ? colors.primaryText : colors.textPrimary);
 
   return (
     <Screen>
@@ -347,14 +372,29 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
         <View style={styles.bar}>
           <IconButton icon={ArrowLeft} label="Save and close" onPress={() => router.back()} />
           <View style={styles.bookChip}>
-            {/* A saved note cannot move to another book. */}
-            <Chip
-              selected
-              label={book?.title ?? "Choose book"}
-              onPress={persisted ? undefined : () => openSheet(bookSheet)}
-            />
+            {/* A saved note cannot move to another book, so it shows the title as plain text. */}
+            {persisted ? (
+              <AppText variant="bodySmall" muted numberOfLines={1}>
+                {book?.title}
+              </AppText>
+            ) : (
+              <Chip selected dropdown label={book?.title ?? "Choose book"} onPress={() => openSheet(bookSheet)} />
+            )}
+            {persisted && (
+              // Kept in the layout while hidden, so the bar does not jump as it toggles.
+              <AppText
+                variant="caption"
+                muted
+                accessibilityLiveRegion="polite"
+                accessibilityElementsHidden={dirty}
+                importantForAccessibility={dirty ? "no-hide-descendants" : "auto"}
+                style={dirty && styles.hidden}
+              >
+                Saved
+              </AppText>
+            )}
           </View>
-          <IconButton icon={Trash2} label="Delete note" onPress={remove} />
+          <IconButton icon={EllipsisVertical} label="Note options" onPress={() => openSheet(menuSheet)} />
         </View>
 
         <KeyboardAwareScrollView
@@ -389,6 +429,7 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
             value={title}
             onChangeText={setTitle}
             placeholder="Title"
+            accessibilityLabel="Title"
             placeholderTextColor={colors.textTertiary}
             multiline
             style={[styles.title, text]}
@@ -402,6 +443,7 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
                   setQuotes((list) => list.map((q, i) => (i === index ? value : q)))
                 }
                 placeholder="Quote from the book"
+                accessibilityLabel={`Quote ${index + 1}`}
                 placeholderTextColor={colors.textTertiary}
                 multiline
                 style={[styles.flex, styles.body, noteText, { color: colors.textSecondary }]}
@@ -419,6 +461,7 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
             value={body}
             onChangeText={setBody}
             placeholder="Write your thought…"
+            accessibilityLabel="Note"
             placeholderTextColor={colors.textTertiary}
             multiline
             scrollEnabled={false}
@@ -438,7 +481,7 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
             >
               {showPage && (
                 <View style={[styles.page, { backgroundColor: colors.primaryLight }]}>
-                  <Text style={[styles.pageLabel, { color: colors.primary }]}>p.</Text>
+                  <Text style={[styles.pageLabel, { color: colors.primaryText }]}>p.</Text>
                   <TextInput
                     autoFocus={!page}
                     value={page}
@@ -472,10 +515,21 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
         )}
 
         <View style={[styles.bar, styles.toolbar, { borderColor: colors.border, paddingBottom: keyboardOpen ? 0 : insets.bottom }]}>
-          <IconButton icon={Quote} label="Add quote" onPress={addQuote} />
-          <IconButton icon={ImagePlus} label="Add photo" onPress={() => openSheet(photoSheet)} />
-          <IconButton icon={Hash} label="Tags" onPress={() => openSheet(tagSheet)} />
-          <IconButton icon={BookOpen} label="Page number" onPress={() => setShowPage(true)} />
+          {/* Tinted while the note uses that feature. */}
+          <IconButton icon={Quote} label="Add quote" color={active(quotes.length > 0)} onPress={addQuote} />
+          <IconButton
+            icon={ImagePlus}
+            label={photos.length ? `Add photo, ${photos.length} attached` : "Add photo"}
+            color={active(photos.length > 0)}
+            onPress={() => openSheet(photoSheet)}
+          />
+          <IconButton
+            icon={Hash}
+            label={tagIds.length ? `Tags, ${tagIds.length} selected` : "Tags"}
+            color={active(tagIds.length > 0)}
+            onPress={() => openSheet(tagSheet)}
+          />
+          <IconButton icon={BookOpen} label="Page number" color={active(showPage)} onPress={() => setShowPage(true)} />
         </View>
       </KeyboardAvoidingView>
 
@@ -509,11 +563,18 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
           returnKeyType="done"
           onSubmitEditing={() => newTag.trim() && addTag()}
         />
-        {!!tagError && <AppText muted accessibilityLiveRegion="polite">{tagError}</AppText>}
+        {!!tagError && (
+          <AppText variant="bodySmall" accessibilityLiveRegion="polite" style={{ color: colors.error }}>
+            {tagError}
+          </AppText>
+        )}
         {newTag.trim() !== "" && <SheetRow icon={Plus} label={`Create "${newTag.trim()}"`} onPress={addTag} />}
         {tags.map((t) => (
           <SheetRow key={t.id} label={t.name} selected={tagIds.includes(t.id)} onPress={() => toggleTag(t.id)} />
         ))}
+      </Sheet>
+      <Sheet ref={menuSheet} title="Note">
+        <SheetRow icon={Trash2} destructive label="Delete note" onPress={() => menuSheet.current?.dismiss(remove)} />
       </Sheet>
       <Sheet ref={photoSheet} title="Add photo">
         <SheetRow icon={Camera} label="Take a photo" onPress={() => addPhotos("camera")} />
@@ -527,7 +588,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   bar: { flexDirection: "row", alignItems: "center", paddingHorizontal: spacing.sm },
   toolbar: { justifyContent: "space-around", borderTopWidth: StyleSheet.hairlineWidth },
-  bookChip: { flex: 1, alignItems: "center" },
+  bookChip: { flex: 1, alignItems: "center", gap: spacing.xxs },
+  hidden: { opacity: 0 },
   content: { padding: spacing.lg, gap: spacing.md },
   photo: { width: "100%", aspectRatio: 4 / 3, borderRadius: radius.md },
   removePhoto: {

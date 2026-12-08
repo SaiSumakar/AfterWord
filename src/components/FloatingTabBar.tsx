@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 
+import { TAB_BAR_HEIGHT, tabBarBottom } from "@/components/ui";
 import { darkColors, lightColors } from "@/theme/colors";
 
 const BAR_PADDING = 6;
@@ -36,7 +37,7 @@ export function FloatingTabBar({
 
   return (
     <View
-      style={[styles.position, { bottom: Math.max(insets.bottom, 12) }]}
+      style={[styles.position, { bottom: tabBarBottom(insets.bottom) }]}
       pointerEvents="box-none"
     >
       <View
@@ -122,7 +123,7 @@ const styles = StyleSheet.create({
   },
   tab: {
     flex: 1,
-    minHeight: 48,
+    minHeight: TAB_BAR_HEIGHT - BAR_PADDING * 2,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 22,

@@ -1,10 +1,11 @@
 import { router } from "expo-router";
-import { Plus } from "lucide-react-native";
+import { ArrowDownUp, Plus } from "lucide-react-native";
 import { useRef, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 
+import { showDialog } from "@/components/Dialog";
 import { Sheet, SheetRow, type SheetRef, openSheet } from "@/components/Sheet";
-import { Chip, EmptyState, Fab, Header, Screen, SearchBar, SettingsButton, TAB_BAR_SPACE } from "@/components/ui";
+import { Chip, EmptyState, Fab, Header, Screen, SearchBar, SettingsButton, useFabSpace } from "@/components/ui";
 import { useBooks } from "@/features/books/hooks/useBooks";
 import { NoteGrid } from "@/features/notes/components/NoteGrid";
 import { filterNotes, tagsOf } from "@/features/notes/filter-notes";
@@ -20,6 +21,7 @@ export default function NotesScreen() {
   const [bookId, setBookId] = useState<string | null>(null);
   const [oldestFirst, setOldestFirst] = useState(false);
   const bookSheet = useRef<SheetRef>(null);
+  const fabSpace = useFabSpace();
 
   const visible = filterNotes(notes, query, tagId)
     .filter((note) => !bookId || note.bookId === bookId)
@@ -37,9 +39,15 @@ export default function NotesScreen() {
       <SearchBar value={query} onChangeText={setQuery} placeholder="Search your notes" />
       <View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-          <Chip label={oldestFirst ? "Oldest" : "Newest"} onPress={() => setOldestFirst(!oldestFirst)} />
           <Chip
-            label={`${(bookId && bookTitles.get(bookId)) || "All books"} ▾`}
+            icon={ArrowDownUp}
+            label={oldestFirst ? "Oldest first" : "Newest first"}
+            accessibilityHint="Reverses the order"
+            onPress={() => setOldestFirst(!oldestFirst)}
+          />
+          <Chip
+            dropdown
+            label={(bookId && bookTitles.get(bookId)) || "All books"}
             selected={!!bookId}
             onPress={() => openSheet(bookSheet)}
           />
@@ -55,10 +63,11 @@ export default function NotesScreen() {
         </ScrollView>
       </View>
 
-      <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.content}>
+      <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingBottom: fabSpace }}>
         <NoteGrid notes={visible} bookTitles={bookTitles} />
         {visible.length === 0 && (
           <EmptyState
+            logo={!notes.length}
             title={notes.length ? "No matching notes" : "Your thoughts will live here"}
             message={notes.length ? "Try another search or filter." : "Tap + to write your first note."}
           />
@@ -68,8 +77,14 @@ export default function NotesScreen() {
       <Fab
         icon={Plus}
         label="Add note"
-        // A note needs a book, so an empty library goes to "Add book" first.
-        onPress={() => (books.length ? openNote({}) : router.push("/books/add"))}
+        onPress={() =>
+          books.length
+            ? openNote({})
+            : showDialog("Add a book first", "Every note belongs to a book.", [
+                { text: "Not now", style: "cancel" },
+                { text: "Add a book", onPress: () => router.push("/books/add") },
+              ])
+        }
       />
 
       <Sheet ref={bookSheet} title="Filter by book">
@@ -84,5 +99,4 @@ export default function NotesScreen() {
 
 const styles = StyleSheet.create({
   chips: { gap: spacing.sm, padding: spacing.base },
-  content: { paddingBottom: TAB_BAR_SPACE + spacing["5xl"] },
 });

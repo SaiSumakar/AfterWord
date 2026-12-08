@@ -4,7 +4,7 @@ import { useRef } from "react";
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 
 import { type SheetRef, openSheet } from "@/components/Sheet";
-import { AppText, Button, EmptyState, Header, Screen, SettingsButton, TAB_BAR_SPACE } from "@/components/ui";
+import { AppText, Button, EmptyState, Header, Screen, SettingsButton, useTabBarSpace } from "@/components/ui";
 import type { Book } from "@/domain/entities/book";
 import type { NoteWithDetails } from "@/domain/entities/note";
 import { BookCover } from "@/features/books/components/BookCover";
@@ -17,13 +17,13 @@ import { useNotes } from "@/features/notes/hooks/useNotes";
 import { openNote } from "@/features/notes/open-note";
 import { useNoteFontSize } from "@/features/settings/stores/settings.store";
 import { htmlToPlain, splitQuotes } from "@/shared/utils/note-text";
+import { plural } from "@/shared/utils/plural";
 import { radius } from "@/theme/radius";
 import { spacing } from "@/theme/spacing";
 import { fontFamily } from "@/theme/typography";
 import { useColors } from "@/theme/useColors";
 
 const openBook = (id: string) => router.push({ pathname: "/books/[id]", params: { id } });
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 function greeting() {
   const hour = new Date().getHours();
@@ -59,6 +59,7 @@ export default function HomeScreen() {
   const waiting = books.filter((b) => b.status === "WANT_TO_READ");
   const finished = books.filter((b) => b.status === "FINISHED").length;
   const daily = dailyNotes(notes);
+  const tabBarSpace = useTabBarSpace();
 
   return (
     <Screen>
@@ -66,9 +67,9 @@ export default function HomeScreen() {
       <AppText muted style={styles.date}>
         {new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
       </AppText>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: tabBarSpace }]}>
         {books.length === 0 && (
-          <EmptyState title="Add your first book" message="Then keep every thought you have while reading it.">
+          <EmptyState logo title="Add your first book" message="Then keep every thought you have while reading it.">
             <Button title="Scan barcode" onPress={openScanner} />
             <Button secondary title="Enter manually" onPress={() => router.push("/books/add")} />
           </EmptyState>
@@ -236,7 +237,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   pressed: { opacity: 0.6 },
   date: { paddingHorizontal: spacing.base, marginTop: -spacing.sm, marginBottom: spacing.base },
-  content: { gap: spacing.xl, paddingBottom: TAB_BAR_SPACE },
+  content: { gap: spacing.xl },
   inset: { marginHorizontal: spacing.base },
   section: { gap: spacing.md },
   shelf: { gap: spacing.md, paddingHorizontal: spacing.base },

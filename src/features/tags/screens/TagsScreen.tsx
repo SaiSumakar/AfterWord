@@ -80,7 +80,11 @@ export default function TagsScreen() {
           autoFocus={!editing}
           returnKeyType="done"
         />
-        {!!error && <AppText muted accessibilityLiveRegion="polite">{error}</AppText>}
+        {!!error && (
+          <AppText variant="bodySmall" accessibilityLiveRegion="polite" style={{ color: colors.error }}>
+            {error}
+          </AppText>
+        )}
         <View style={styles.colors}>
           {TAG_COLORS.map((value) => (
             <View key={value} style={styles.swatchCell}>
@@ -101,7 +105,7 @@ export default function TagsScreen() {
           ))}
         </View>
         <Button title="Save" disabled={!name.trim()} onPress={save} />
-        {editing && <Button secondary title="Delete tag" onPress={() => sheet.current?.dismiss(() => remove(editing))} />}
+        {editing && <Button destructive title="Delete tag" onPress={() => sheet.current?.dismiss(() => remove(editing))} />}
       </Sheet>
     </Screen>
   );

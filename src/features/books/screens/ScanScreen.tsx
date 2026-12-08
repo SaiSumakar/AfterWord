@@ -1,10 +1,11 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { router } from "expo-router";
-import { useRef } from "react";
+import { Flashlight, FlashlightOff } from "lucide-react-native";
+import { useRef, useState } from "react";
 import { Linking, StyleSheet, View } from "react-native";
 
 import { showDialog } from "@/components/Dialog";
-import { AppText, BackButton, Button, EmptyState, Header, Screen } from "@/components/ui";
+import { AppText, BackButton, Button, EmptyState, Header, IconButton, Screen } from "@/components/ui";
 import { useBooks } from "@/features/books/hooks/useBooks";
 import { radius } from "@/theme/radius";
 import { spacing } from "@/theme/spacing";
@@ -23,6 +24,7 @@ function Scanner() {
   const colors = useColors();
   const [permission, requestPermission] = useCameraPermissions();
   const done = useRef(false);
+  const [torch, setTorch] = useState(false);
   const { books } = useBooks();
 
   const toForm = (isbn?: string) =>
@@ -47,6 +49,7 @@ function Scanner() {
       <CameraView
         style={StyleSheet.absoluteFill}
         barcodeScannerSettings={{ barcodeTypes: ["ean13"] }}
+        enableTorch={torch}
         onBarcodeScanned={({ data }) => {
           // 978/979 prefixes are books; the callback fires repeatedly.
           if (done.current || !/^97[89]\d{10}$/.test(data)) return;
@@ -59,8 +62,23 @@ function Scanner() {
       />
       <View style={styles.overlay}>
         <View style={[styles.guide, { borderColor: colors.primary }]} />
-        <AppText style={styles.hint}>Point at the barcode on the back cover</AppText>
-        <Button secondary title="Enter manually" onPress={() => toForm()} />
+        {/* A dark backing keeps the hint readable over any scene. */}
+        <View style={styles.hint}>
+          <AppText variant="bodySmall" style={styles.hintText}>
+            Point at the barcode on the back cover
+          </AppText>
+        </View>
+        <View style={styles.actions}>
+          <View style={styles.torch}>
+            <IconButton
+              icon={torch ? FlashlightOff : Flashlight}
+              label={torch ? "Turn off light" : "Turn on light"}
+              color="#FFFFFF"
+              onPress={() => setTorch(!torch)}
+            />
+          </View>
+          <Button secondary title="Enter manually" onPress={() => toForm()} />
+        </View>
       </View>
     </View>
   );
@@ -70,5 +88,14 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   overlay: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.xl },
   guide: { width: "75%", height: 140, borderWidth: 2, borderRadius: radius.lg },
-  hint: { color: "#FFFFFF" },
+  // The camera feed is the backdrop in both themes, so these colours are fixed.
+  hint: {
+    backgroundColor: "rgba(0, 0, 0, 0.6)",
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.full,
+  },
+  hintText: { color: "#FFFFFF" },
+  actions: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  torch: { backgroundColor: "rgba(0, 0, 0, 0.6)", borderRadius: radius.full },
 });

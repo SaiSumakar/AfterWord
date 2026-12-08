@@ -214,11 +214,13 @@ export function SheetRow({
   label,
   icon: Icon,
   selected,
+  destructive,
   onPress,
 }: {
   label: string;
   icon?: LucideIcon;
   selected?: boolean;
+  destructive?: boolean;
   onPress: () => void;
 }) {
   const colors = useColors();
@@ -232,9 +234,11 @@ export function SheetRow({
       }}
       style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}
     >
-      {Icon && <Icon size={iconSize.md} color={colors.textSecondary} />}
+      {Icon && <Icon size={iconSize.md} color={destructive ? colors.error : colors.textSecondary} />}
       <View style={styles.flex}>
-        <AppText numberOfLines={1}>{label}</AppText>
+        <AppText numberOfLines={1} style={destructive && { color: colors.error }}>
+          {label}
+        </AppText>
       </View>
       {selected && <Check size={iconSize.md} color={colors.primary} />}
     </Pressable>

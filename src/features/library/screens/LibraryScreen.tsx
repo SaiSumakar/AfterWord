@@ -15,7 +15,7 @@ import {
   Screen,
   SearchBar,
   SettingsButton,
-  TAB_BAR_SPACE,
+  useFabSpace,
 } from "@/components/ui";
 import { BOOK_STATUSES, type BookStatus } from "@/domain/entities/book";
 import { showError, STATUS_LABELS } from "@/features/books/book-ui";
@@ -33,6 +33,7 @@ export default function LibraryScreen() {
   const setView = useSettingsStore((state) => state.setLibraryView);
   const grid = view === "grid";
   const addSheet = useRef<SheetRef>(null);
+  const fabSpace = useFabSpace();
 
   const needle = query.trim().toLowerCase();
   const visible = books.filter(
@@ -78,10 +79,11 @@ export default function LibraryScreen() {
       <ScrollView
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: fabSpace }]}
       >
         {visible.length === 0 && (
           <EmptyState
+            logo={!books.length}
             title={books.length ? "No matching books" : "Your shelf is empty"}
             message={books.length ? "Try another search or filter." : undefined}
           >
@@ -132,7 +134,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.6 },
   searchRow: { flexDirection: "row", alignItems: "center", paddingRight: spacing.sm },
   chips: { gap: spacing.sm, padding: spacing.base },
-  content: { paddingHorizontal: spacing.base, paddingBottom: TAB_BAR_SPACE + spacing["5xl"] },
+  content: { paddingHorizontal: spacing.base },
   grid: { flexDirection: "row", flexWrap: "wrap", columnGap: "3.5%", rowGap: spacing.lg },
   list: { gap: spacing.md },
   tile: { width: "31%", gap: spacing.xs },

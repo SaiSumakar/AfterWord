@@ -11,6 +11,7 @@ export const buttonSize = {
   sm: 36,
   md: 44,
   lg: 52,
+  fab: 60,
 } as const;
 
 export const inputSize = {

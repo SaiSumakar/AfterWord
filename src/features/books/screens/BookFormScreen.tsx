@@ -13,9 +13,11 @@ import { Pulse } from "@/features/books/components/Pulse";
 import { useBooks } from "@/features/books/hooks/useBooks";
 import { lookupISBN } from "@/infrastructure/books/isbn-lookup";
 import { spacing } from "@/theme/spacing";
+import { useColors } from "@/theme/useColors";
 
 /** Add a book, or edit one when `id` is passed. `isbn` comes from the scanner. */
 export default function BookFormScreen() {
+  const colors = useColors();
   const params = useLocalSearchParams<{ id?: string; isbn?: string }>();
   const { books, createBook, updateBook } = useBooks();
   const book = books.find(({ id }) => id === params.id);
@@ -50,6 +52,13 @@ export default function BookFormScreen() {
     });
   }, [params.isbn, lookup]);
 
+  // Editing must not leave the current page past the end of the book.
+  const pagesError =
+    pages && !/^\d+$/.test(pages)
+      ? "Enter the number of pages"
+      : book && pages && Number(pages) < book.currentPage
+        ? `You are on page ${book.currentPage}, so the book has at least that many pages.`
+        : "";
   const digits = isbn.replace(/[\s-]/g, "");
   const duplicate = digits ? books.find((b) => b.isbn === digits && b.id !== book?.id) : undefined;
 
@@ -119,6 +128,11 @@ export default function BookFormScreen() {
         <Pulse active={loading && !pages}>
           <Input placeholder={loading ? "" : "Total pages"} accessibilityLabel="Total pages" keyboardType="number-pad" value={pages} onChangeText={setPages} />
         </Pulse>
+        {!!pagesError && (
+          <AppText variant="bodySmall" accessibilityLiveRegion="polite" style={{ color: colors.error }}>
+            {pagesError}
+          </AppText>
+        )}
         <Input placeholder="ISBN" accessibilityLabel="ISBN" keyboardType="number-pad" value={isbn} onChangeText={setIsbn} />
 
         {duplicate && (
@@ -132,7 +146,7 @@ export default function BookFormScreen() {
           </View>
         )}
 
-        <Button title={book ? "Save changes" : "Add to library"} disabled={saving || !title.trim() || !!duplicate} onPress={save} />
+        <Button title={book ? "Save changes" : "Add to library"} disabled={saving || !title.trim() || !!duplicate || !!pagesError} onPress={save} />
       </KeyboardAwareScrollView>
     </Screen>
   );

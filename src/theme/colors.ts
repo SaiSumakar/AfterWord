@@ -6,14 +6,16 @@ export const lightColors = {
 
   // Text
   textPrimary: "#252521",
-  textSecondary: "#77766F",
-  textTertiary: "#A3A198",
+  textSecondary: "#6B6A63",
+  textTertiary: "#858378",
   textInverse: "#FFFFFF",
 
   // Accent
   primary: "#667C68",
   primaryHover: "#536A55",
   primaryLight: "#E8EEE7",
+  // Accent for text on tinted backgrounds, where `primary` is too light to read.
+  primaryText: "#536A55",
 
   // Borders
   border: "#E8E6DF",
@@ -26,7 +28,7 @@ export const lightColors = {
   warning: "#B88A43",
   warningBackground: "#F8F0DF",
 
-  error: "#C15C55",
+  error: "#A84A43",
   errorBackground: "#F8E9E7",
 
   info: "#6486A2",
@@ -53,6 +55,7 @@ export const darkColors = {
   primary: "#91A992",
   primaryHover: "#A6B9A6",
   primaryLight: "#303B31",
+  primaryText: "#91A992",
 
   // Borders
   border: "#363831",

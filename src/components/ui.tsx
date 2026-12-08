@@ -1,5 +1,6 @@
+import { Image } from "expo-image";
 import { router } from "expo-router";
-import { ArrowLeft, Search, Settings, X, type LucideIcon } from "lucide-react-native";
+import { ArrowLeft, ChevronDown, Search, Settings, X, type LucideIcon } from "lucide-react-native";
 import type { ComponentRef, ReactNode, Ref } from "react";
 import {
   Pressable,
@@ -11,8 +12,9 @@ import {
   type TextInputProps,
   type TextProps,
   type ViewStyle,
+  useColorScheme,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { radius } from "@/theme/radius";
 import { buttonSize, iconSize, inputSize } from "@/theme/sizes";
@@ -20,8 +22,21 @@ import { spacing } from "@/theme/spacing";
 import { fontFamily, textStyles } from "@/theme/typography";
 import { useColors } from "@/theme/useColors";
 
-/** Space to leave under tab screens so the floating tab bar covers nothing. */
-export const TAB_BAR_SPACE = 100;
+/** Height of the floating tab bar: 48pt tabs inside 6pt padding. */
+export const TAB_BAR_HEIGHT = 60;
+/** Gap between the floating tab bar and the bottom of the screen. */
+export const tabBarBottom = (insetBottom: number) => Math.max(insetBottom, 12);
+
+/** Distance from the screen bottom to just above the floating tab bar. */
+export function useTabBarSpace() {
+  const insets = useSafeAreaInsets();
+  return tabBarBottom(insets.bottom) + TAB_BAR_HEIGHT + spacing.base;
+}
+
+/** Bottom padding for a tab screen's scroll content, clear of the tab bar and the FAB. */
+export function useFabSpace() {
+  return useTabBarSpace() + buttonSize.fab + spacing.base;
+}
 
 export function Screen({ children }: { children: ReactNode }) {
   const colors = useColors();
@@ -149,14 +164,16 @@ export function Fab({
   icon: Icon,
   label,
   onPress,
-  bottom = TAB_BAR_SPACE,
+  bottom,
 }: {
   icon: LucideIcon;
   label: string;
   onPress: () => void;
+  /** Defaults to just above the tab bar. */
   bottom?: number;
 }) {
   const colors = useColors();
+  const tabBarSpace = useTabBarSpace();
   return (
     <Pressable
       accessibilityRole="button"
@@ -164,7 +181,7 @@ export function Fab({
       onPress={onPress}
       style={({ pressed }) => [
         styles.fab,
-        { bottom, backgroundColor: colors.primary },
+        { bottom: bottom ?? tabBarSpace, backgroundColor: colors.primary },
         pressed && styles.pressed,
       ]}
     >
@@ -178,17 +195,26 @@ export function Chip({
   selected,
   onPress,
   color,
+  icon: Icon,
+  dropdown,
+  accessibilityHint,
 }: {
   label: string;
+  accessibilityHint?: string;
   selected?: boolean;
   onPress?: () => void;
   color?: string | null;
+  icon?: LucideIcon;
+  /** Shows a chevron: the chip opens a list of choices. */
+  dropdown?: boolean;
 }) {
   const colors = useColors();
+  const tint = selected ? colors.primaryText : colors.textSecondary;
   return (
     <Pressable
       accessibilityRole={onPress ? "button" : undefined}
       accessibilityState={{ selected }}
+      accessibilityHint={accessibilityHint ?? (dropdown ? "Opens a list of choices" : undefined)}
       disabled={!onPress}
       hitSlop={6}
       onPress={onPress}
@@ -201,13 +227,11 @@ export function Chip({
       ]}
     >
       {color && <View style={[styles.dot, { backgroundColor: color }]} />}
-      <AppText
-        variant="bodySmall"
-        style={selected && { color: colors.primary }}
-        muted={!selected}
-      >
+      {Icon && <Icon size={iconSize.xs} color={tint} />}
+      <AppText variant="bodySmall" numberOfLines={1} style={[styles.chipText, { color: tint }]}>
         {label}
       </AppText>
+      {dropdown && <ChevronDown size={iconSize.xs} color={tint} />}
     </Pressable>
   );
 }
@@ -266,17 +290,29 @@ export function SearchBar({
   );
 }
 
+const LOGO = {
+  light: require("../../assets/images/AfterWordSplashIcon.png"),
+  // Its solid background is the dark theme's background colour.
+  dark: require("../../assets/images/AfterWordDarkSplashIcon.png"),
+};
+
 export function EmptyState({
   title,
   message,
+  logo,
   children,
 }: {
   title: string;
   message?: string;
+  /** Show the AfterWord book above the title, for first-run states. */
+  logo?: boolean;
   children?: ReactNode;
 }) {
+  const scheme = useColorScheme() === "dark" ? "dark" : "light";
   return (
     <View style={styles.empty}>
+      {/* The artwork fills the middle half of the image, so it is drawn at twice the book's size. */}
+      {logo && <Image source={LOGO[scheme]} style={styles.logo} accessible={false} />}
       <AppText variant="sectionTitle" style={styles.center}>
         {title}
       </AppText>
@@ -320,8 +356,8 @@ const styles = StyleSheet.create({
   fab: {
     position: "absolute",
     right: spacing.lg,
-    width: 60,
-    height: 60,
+    width: buttonSize.fab,
+    height: buttonSize.fab,
     borderRadius: radius.xl,
     alignItems: "center",
     justifyContent: "center",
@@ -340,6 +376,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
   },
   dot: { width: 8, height: 8, borderRadius: radius.full },
+  chipText: { flexShrink: 1 },
+  logo: { width: 128, height: 128, marginVertical: -spacing["2xl"] },
   input: {
     minHeight: inputSize.md,
     borderRadius: radius.md,

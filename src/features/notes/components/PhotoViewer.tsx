@@ -1,4 +1,5 @@
 import { Image } from "expo-image";
+import { StatusBar } from "expo-status-bar";
 import { X } from "lucide-react-native";
 import { useState } from "react";
 import { FlatList, Modal, StyleSheet, View, useWindowDimensions } from "react-native";
@@ -24,6 +25,8 @@ export function PhotoViewer({
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <View style={styles.root}>
+        {/* Photos sit on black in every theme. */}
+        <StatusBar style="light" />
         <FlatList
           data={uris}
           keyExtractor={(uri) => uri}

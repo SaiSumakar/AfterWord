@@ -30,10 +30,15 @@ export function NoteCard({
   ]
     .filter(Boolean)
     .join(" · ");
+  const quotes = splitQuotes(note.referenceText);
+  const summary = (note.title || body || quotes[0] || (image ? "Photo note" : "Note")).slice(0, 80);
 
   return (
     <Pressable
       accessibilityRole="button"
+      // One short label instead of every quote, tag and line being read out.
+      accessibilityLabel={`${summary}, ${meta}`}
+      accessibilityHint="Opens the note"
       onPress={() => openNote({ id: note.id })}
       style={({ pressed }) => [
         styles.card,
@@ -50,7 +55,7 @@ export function NoteCard({
         />
       )}
       {note.title && <AppText variant="cardTitle">{note.title}</AppText>}
-      {splitQuotes(note.referenceText).map((quote, index) => (
+      {quotes.map((quote, index) => (
         <View key={index} style={[styles.quote, { borderColor: colors.primary }]}>
           <AppText muted numberOfLines={4} style={noteText}>
             {quote}

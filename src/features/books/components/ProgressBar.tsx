@@ -18,7 +18,7 @@ export function ProgressBar({ book, compact, right }: { book: Book; compact?: bo
               styles.fill,
               {
                 backgroundColor: colors.primary,
-                width: `${(currentPage / totalPages) * 100}%`,
+                width: `${Math.min(currentPage / totalPages, 1) * 100}%`,
               },
             ]}
           />
@@ -27,7 +27,13 @@ export function ProgressBar({ book, compact, right }: { book: Book; compact?: bo
       {!compact && (
         <View style={styles.labels}>
           <AppText variant="bodySmall" muted>
-            {totalPages ? `Page ${currentPage} of ${totalPages}` : `Page ${currentPage}`}
+            {currentPage === 0
+              ? totalPages
+                ? `Not started · ${totalPages} pages`
+                : "Not started"
+              : totalPages
+                ? `Page ${currentPage} of ${totalPages}`
+                : `Page ${currentPage}`}
           </AppText>
           {!!right && (
             <AppText variant="bodySmall" muted numberOfLines={1} style={styles.right}>

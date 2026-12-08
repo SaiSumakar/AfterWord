@@ -8,6 +8,7 @@ import type { Book } from "@/domain/entities/book";
 import { showError } from "@/features/books/book-ui";
 import { useBooks } from "@/features/books/hooks/useBooks";
 import { pageProgress } from "@/features/books/page-progress";
+import { useColors } from "@/theme/useColors";
 
 export function PageSheet({
   ref,
@@ -19,6 +20,7 @@ export function PageSheet({
   /** Close the sheet, then run `then`. */
   onDone: (then?: () => void) => void;
 }) {
+  const colors = useColors();
   const { updateBook } = useBooks();
   const [page, setPage] = useState<string | null>(null);
   // Only what the user typed is judged.
@@ -54,7 +56,7 @@ export function PageSheet({
         onSubmitEditing={save}
       />
       {result?.error !== undefined && (
-        <AppText muted accessibilityLiveRegion="polite">
+        <AppText variant="bodySmall" accessibilityLiveRegion="polite" style={{ color: colors.error }}>
           {result.error}
         </AppText>
       )}
