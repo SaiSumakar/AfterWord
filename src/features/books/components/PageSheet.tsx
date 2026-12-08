@@ -8,6 +8,7 @@ import type { Book } from "@/domain/entities/book";
 import { showError } from "@/features/books/book-ui";
 import { useBooks } from "@/features/books/hooks/useBooks";
 import { pageProgress } from "@/features/books/page-progress";
+import { haptics } from "@/features/settings/haptics";
 import { useColors } from "@/theme/useColors";
 
 export function PageSheet({
@@ -31,13 +32,18 @@ export function PageSheet({
     Keyboard.dismiss();
     if (!result) return onDone();
     const { page: currentPage, startReading, askFinished } = result;
+    if (currentPage !== book.currentPage) haptics.progressChanged();
     updateBook({ id: book.id, currentPage, ...(startReading && { status: "CURRENTLY_READING" }) }).catch(showError);
     onDone(
       askFinished
         ? () =>
             showDialog("Mark as finished?", `You reached the last page of ${book.title}.`, [
               { text: "Not yet", style: "cancel" },
-              { text: "Finished", onPress: () => updateBook({ id: book.id, status: "FINISHED" }).catch(showError) },
+              {
+                text: "Finished",
+                onPress: () =>
+                  updateBook({ id: book.id, status: "FINISHED" }).then(haptics.bookFinished, showError),
+              },
             ])
         : undefined,
     );

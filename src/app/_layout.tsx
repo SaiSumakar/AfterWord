@@ -5,6 +5,7 @@ import {
   Manrope_700Bold,
   useFonts,
 } from "@expo-google-fonts/manrope";
+import { Lora_400Regular } from "@expo-google-fonts/lora";
 import { Stack } from "expo-router";
 import {
   DarkTheme,
@@ -26,6 +27,8 @@ import { useNoteStore } from "@/features/notes/stores/note.store";
 import { useTagStore } from "@/features/tags/stores/tag.store";
 import { useSettingsStore } from "@/features/settings/stores/settings.store";
 import { darkColors, lightColors } from "@/theme/colors";
+import { spacing } from "@/theme/spacing";
+import { textStyles } from "@/theme/typography";
 
 void SplashScreen.preventAutoHideAsync().catch((error: unknown) => {
   console.error(
@@ -49,6 +52,7 @@ export default function RootLayout() {
     Manrope_500Medium,
     Manrope_600SemiBold,
     Manrope_700Bold,
+    Lora_400Regular,
   });
 
   // The native window is white by default and shows during back gestures.
@@ -177,14 +181,15 @@ const styles = StyleSheet.create({
   errorContainer: {
     flex: 1,
     justifyContent: "center",
-    paddingHorizontal: 24,
+    paddingHorizontal: spacing.xl,
   },
+  // System font weights: this screen shows when start-up, fonts included, may have failed.
   errorTitle: {
-    fontSize: 20,
+    fontSize: textStyles.sectionTitle.fontSize,
     fontWeight: "600",
-    marginBottom: 8,
+    marginBottom: spacing.sm,
   },
   errorMessage: {
-    fontSize: 14,
+    fontSize: textStyles.bodySmall.fontSize,
   },
 });

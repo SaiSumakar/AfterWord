@@ -4,7 +4,7 @@ import { useRef } from "react";
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 
 import { type SheetRef, openSheet } from "@/components/Sheet";
-import { AppText, Button, EmptyState, Header, Screen, SettingsButton, useTabBarSpace } from "@/components/ui";
+import { AppText, Button, Card, EmptyState, Header, Screen, SettingsButton, useTabBarSpace } from "@/components/ui";
 import type { Book } from "@/domain/entities/book";
 import type { NoteWithDetails } from "@/domain/entities/note";
 import { BookCover } from "@/features/books/components/BookCover";
@@ -18,9 +18,10 @@ import { openNote } from "@/features/notes/open-note";
 import { useNoteFontSize } from "@/features/settings/stores/settings.store";
 import { htmlToPlain, splitQuotes } from "@/shared/utils/note-text";
 import { plural } from "@/shared/utils/plural";
-import { radius } from "@/theme/radius";
+import { pressed as pressFeedback } from "@/theme/motion";
+import { bookCoverWidth, noteCardPeek } from "@/theme/sizes";
 import { spacing } from "@/theme/spacing";
-import { fontFamily } from "@/theme/typography";
+import { noteText, quoteText, textStyles } from "@/theme/typography";
 import { useColors } from "@/theme/useColors";
 
 const openBook = (id: string) => router.push({ pathname: "/books/[id]", params: { id } });
@@ -130,7 +131,7 @@ function Shelf({ books, progress }: { books: Book[]; progress?: boolean }) {
           accessibilityRole="button"
           accessibilityLabel={book.title}
           onPress={() => openBook(book.id)}
-          style={({ pressed }) => [styles.shelfItem, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.shelfItem, pressed && pressFeedback.shrink]}
         >
           <BookCover title={book.title} cover={book.coverImageUri} width="100%" />
           {progress ? (
@@ -147,12 +148,11 @@ function Shelf({ books, progress }: { books: Book[]; progress?: boolean }) {
 }
 
 function Hero({ book, lastNote }: { book: Book; lastNote?: Date }) {
-  const colors = useColors();
   const pageSheet = useRef<SheetRef>(null);
   return (
-    <View style={[styles.hero, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <Pressable accessibilityRole="button" onPress={() => openBook(book.id)} style={({ pressed }) => [styles.heroRow, pressed && styles.pressed]}>
-        <BookCover title={book.title} cover={book.coverImageUri} width={90} />
+    <Card style={styles.hero}>
+      <Pressable accessibilityRole="button" accessibilityLabel={book.title} onPress={() => openBook(book.id)} style={({ pressed }) => [styles.heroRow, pressed && styles.pressed]}>
+        <BookCover title={book.title} cover={book.coverImageUri} width={bookCoverWidth.lg} />
         <View style={styles.flex}>
           <AppText variant="sectionTitle" numberOfLines={3}>
             {book.title}
@@ -172,7 +172,7 @@ function Hero({ book, lastNote }: { book: Book; lastNote?: Date }) {
       </Pressable>
       <Button icon={Plus} title="Add a thought" onPress={() => openNote({ bookId: book.id })} />
       <PageSheet ref={pageSheet} book={book} onDone={(then) => pageSheet.current?.dismiss(then)} />
-    </View>
+    </Card>
   );
 }
 
@@ -181,7 +181,7 @@ function NoteCards({ picks, books }: { picks: ReturnType<typeof dailyNotes>; boo
   const size = useNoteFontSize();
   const window = useWindowDimensions();
   // The next card peeks in, so it is clear there is more to swipe to.
-  const width = picks.length > 1 ? window.width * 0.85 : window.width - spacing.base * 2;
+  const width = picks.length > 1 ? window.width * noteCardPeek : window.width - spacing.base * 2;
   return (
     <ScrollView
       horizontal
@@ -193,16 +193,11 @@ function NoteCards({ picks, books }: { picks: ReturnType<typeof dailyNotes>; boo
       {picks.map(({ note, quote, text }) => {
         const book = books.find((b) => b.id === note.bookId);
         return (
-          <Pressable
+          <Card
             key={note.id}
-            accessibilityRole="button"
             accessibilityHint="Opens the note"
             onPress={() => openNote({ id: note.id })}
-            style={({ pressed }) => [
-              styles.card,
-              { width, backgroundColor: colors.surface, borderColor: colors.border },
-              pressed && styles.pressed,
-            ]}
+            style={[styles.card, { width }]}
           >
             <View style={styles.cardText}>
               {quote && (
@@ -212,13 +207,13 @@ function NoteCards({ picks, books }: { picks: ReturnType<typeof dailyNotes>; boo
               )}
               <AppText
                 numberOfLines={5}
-                style={[{ fontSize: size, lineHeight: size * 1.6 }, quote && { fontFamily: fontFamily.reading.regular }]}
+                style={quote ? quoteText(size) : noteText(size)}
               >
                 {text}
               </AppText>
             </View>
             <View style={styles.cardFooter}>
-              {book && <BookCover title="" cover={book.coverImageUri} width={22} />}
+              {book && <BookCover title="" cover={book.coverImageUri} width={bookCoverWidth["2xs"]} />}
               <AppText variant="caption" muted numberOfLines={1} style={styles.flex}>
                 {[book?.title, note.pageNumber && `p. ${note.pageNumber}`].filter(Boolean).join(" · ")}
               </AppText>
@@ -226,7 +221,7 @@ function NoteCards({ picks, books }: { picks: ReturnType<typeof dailyNotes>; boo
                 {ago(note.createdAt)}
               </AppText>
             </View>
-          </Pressable>
+          </Card>
         );
       })}
     </ScrollView>
@@ -235,30 +230,18 @@ function NoteCards({ picks, books }: { picks: ReturnType<typeof dailyNotes>; boo
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  pressed: { opacity: 0.6 },
+  pressed: pressFeedback.dim,
   date: { paddingHorizontal: spacing.base, marginTop: -spacing.sm, marginBottom: spacing.base },
   content: { gap: spacing.xl },
   inset: { marginHorizontal: spacing.base },
   section: { gap: spacing.md },
   shelf: { gap: spacing.md, paddingHorizontal: spacing.base },
-  shelfItem: { width: 72, gap: spacing.xs },
-  hero: {
-    marginHorizontal: spacing.base,
-    padding: spacing.base,
-    gap: spacing.md,
-    borderRadius: radius.xl,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
+  shelfItem: { width: bookCoverWidth.md, gap: spacing.xs },
+  hero: { marginHorizontal: spacing.base },
   heroRow: { flexDirection: "row", gap: spacing.base },
-  card: {
-    padding: spacing.base,
-    gap: spacing.md,
-    justifyContent: "space-between",
-    borderRadius: radius.xl,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
+  card: { justifyContent: "space-between" },
   cardText: { gap: spacing.xs },
-  mark: { fontFamily: fontFamily.reading.regular, fontSize: 40, lineHeight: 40, marginBottom: -spacing.md },
+  mark: { ...textStyles.quoteMark, marginBottom: -spacing.md },
   cardFooter: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   summary: { textAlign: "center", marginTop: spacing.base },
 });

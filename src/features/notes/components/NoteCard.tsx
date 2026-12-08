@@ -1,12 +1,14 @@
 import { Image } from "expo-image";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
-import { AppText, Chip } from "@/components/ui";
+import { AppText, Card, Chip } from "@/components/ui";
 import type { NoteWithDetails } from "@/domain/entities/note";
 import { useNoteFontSize } from "@/features/settings/stores/settings.store";
 import { openNote } from "@/features/notes/open-note";
 import { htmlToPlain, splitQuotes } from "@/shared/utils/note-text";
 import { radius } from "@/theme/radius";
+import { borderWidth, noteImageMaxHeight, photoAspectRatio } from "@/theme/sizes";
+import { notePreviewStep, noteText, quoteText } from "@/theme/typography";
 import { spacing } from "@/theme/spacing";
 import { useColors } from "@/theme/useColors";
 
@@ -18,9 +20,7 @@ export function NoteCard({
   bookTitle?: string;
 }) {
   const colors = useColors();
-  // Cards are previews: one step smaller than the editor.
-  const size = useNoteFontSize() - 2;
-  const noteText = { fontSize: size, lineHeight: size * 1.5 };
+  const size = useNoteFontSize() - notePreviewStep;
   const body = htmlToPlain(note.content);
   const image = note.images[0];
   const meta = [
@@ -34,36 +34,31 @@ export function NoteCard({
   const summary = (note.title || body || quotes[0] || (image ? "Photo note" : "Note")).slice(0, 80);
 
   return (
-    <Pressable
-      accessibilityRole="button"
+    <Card
+      compact
       // One short label instead of every quote, tag and line being read out.
       accessibilityLabel={`${summary}, ${meta}`}
       accessibilityHint="Opens the note"
       onPress={() => openNote({ id: note.id })}
-      style={({ pressed }) => [
-        styles.card,
-        { backgroundColor: colors.surface, borderColor: colors.border },
-        pressed && styles.pressed,
-      ]}
     >
       {image && (
         <Image
           source={image.uri}
           contentFit="cover"
           transition={200}
-          style={[styles.image, { aspectRatio: (image.width ?? 4) / (image.height ?? 3) }]}
+          style={[styles.image, { aspectRatio: image.width && image.height ? image.width / image.height : photoAspectRatio }]}
         />
       )}
       {note.title && <AppText variant="cardTitle">{note.title}</AppText>}
       {quotes.map((quote, index) => (
         <View key={index} style={[styles.quote, { borderColor: colors.primary }]}>
-          <AppText muted numberOfLines={4} style={noteText}>
+          <AppText muted numberOfLines={4} style={quoteText(size)}>
             {quote}
           </AppText>
         </View>
       ))}
       {body !== "" && (
-        <AppText numberOfLines={6} style={noteText}>
+        <AppText numberOfLines={6} style={noteText(size)}>
           {body}
         </AppText>
       )}
@@ -77,19 +72,12 @@ export function NoteCard({
       <AppText variant="caption" muted numberOfLines={1}>
         {meta}
       </AppText>
-    </Pressable>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: spacing.md,
-    gap: spacing.sm,
-  },
-  pressed: { transform: [{ scale: 0.97 }] },
-  image: { width: "100%", borderRadius: radius.sm, maxHeight: 180 },
-  quote: { borderLeftWidth: 3, paddingLeft: spacing.sm },
+  image: { width: "100%", borderRadius: radius.sm, maxHeight: noteImageMaxHeight },
+  quote: { borderLeftWidth: borderWidth.thick, paddingLeft: spacing.sm },
   tags: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
 });

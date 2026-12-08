@@ -22,12 +22,14 @@ import { BookCover } from "@/features/books/components/BookCover";
 import { PageSheet } from "@/features/books/components/PageSheet";
 import { ProgressBar } from "@/features/books/components/ProgressBar";
 import { useBooks } from "@/features/books/hooks/useBooks";
+import { haptics } from "@/features/settings/haptics";
 import { filterNotes, tagsOf } from "@/features/notes/filter-notes";
 import { NoteGrid } from "@/features/notes/components/NoteGrid";
 import { useNotes } from "@/features/notes/hooks/useNotes";
 import { openNote } from "@/features/notes/open-note";
 import { plural } from "@/shared/utils/plural";
-import { buttonSize } from "@/theme/sizes";
+import { pressed as pressFeedback } from "@/theme/motion";
+import { bookCoverWidth, buttonSize } from "@/theme/sizes";
 import { spacing } from "@/theme/spacing";
 
 export default function BookDetailsScreen() {
@@ -75,6 +77,7 @@ export default function BookDetailsScreen() {
             try {
               setDeleting(true);
               await deleteBook(id);
+              haptics.deleted();
               router.back();
             } catch (error) {
               setDeleting(false);
@@ -94,7 +97,7 @@ export default function BookDetailsScreen() {
       />
       <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={[styles.content, { paddingBottom: bottom + buttonSize.fab + spacing.base }]}>
         <View style={styles.hero}>
-          <BookCover title={book.title} cover={book.coverImageUri} width={100} />
+          <BookCover title={book.title} cover={book.coverImageUri} width={bookCoverWidth.xl} />
           <View style={styles.info}>
             <AppText variant="sectionTitle">{book.title}</AppText>
             <AppText muted>{book.authors.join(", ")}</AppText>
@@ -144,7 +147,10 @@ export default function BookDetailsScreen() {
             selected={book.status === status}
             onPress={() => {
               statusSheet.current?.dismiss();
-              updateBook({ id, status }).catch(showError);
+              if (status === book.status) return;
+              updateBook({ id, status })
+                .then(status === "FINISHED" ? haptics.bookFinished : haptics.progressChanged)
+                .catch(showError);
             }}
           />
         ))}
@@ -173,7 +179,7 @@ export default function BookDetailsScreen() {
 
 const styles = StyleSheet.create({
   content: { gap: spacing.md },
-  pressed: { opacity: 0.6 },
+  pressed: pressFeedback.dim,
   hero: { flexDirection: "row", gap: spacing.base, paddingHorizontal: spacing.base },
   info: { flex: 1, gap: spacing.sm },
   row: { flexDirection: "row" },

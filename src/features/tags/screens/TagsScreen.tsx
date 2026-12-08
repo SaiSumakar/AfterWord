@@ -7,8 +7,11 @@ import { Sheet, SheetInput, type SheetRef, openSheet } from "@/components/Sheet"
 import { AppText, BackButton, Button, Header, Screen } from "@/components/ui";
 import type { Tag } from "@/domain/entities/tag";
 import { showError } from "@/features/books/book-ui";
+import { haptics } from "@/features/settings/haptics";
 import { useTags } from "@/features/tags/hooks/useTags";
+import { pressed as pressFeedback } from "@/theme/motion";
 import { radius } from "@/theme/radius";
+import { borderWidth, dotSize, rowHeight, swatchSize } from "@/theme/sizes";
 import { spacing } from "@/theme/spacing";
 import { TAG_COLORS } from "@/theme/tag_colors";
 import { useColors } from "@/theme/useColors";
@@ -34,7 +37,10 @@ export default function TagsScreen() {
     Keyboard.dismiss();
     try {
       if (editing) await updateTag(editing.id, { name, color });
-      else await createTag({ name, color });
+      else {
+        await createTag({ name, color });
+        haptics.tagToggled();
+      }
       sheet.current?.dismiss();
     } catch (error) {
       // Shown in the sheet: a dialog would wait for it to close.
@@ -50,7 +56,7 @@ export default function TagsScreen() {
         text: "Delete",
         style: "destructive",
         onPress: () => {
-          deleteTag(tag.id).catch(showError);
+          deleteTag(tag.id).then(haptics.tagToggled, showError);
         },
       },
     ]);
@@ -113,10 +119,10 @@ export default function TagsScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: spacing.base, gap: spacing.md },
-  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 44 },
-  pressed: { opacity: 0.6 },
-  dot: { width: 12, height: 12, borderRadius: radius.full },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: rowHeight.sm },
+  pressed: pressFeedback.dim,
+  dot: { width: dotSize.md, height: dotSize.md, borderRadius: radius.full },
   colors: { flexDirection: "row", flexWrap: "wrap", rowGap: spacing.md },
   swatchCell: { width: "20%", alignItems: "center" }, // five per row
-  swatch: { width: 40, height: 40, borderRadius: radius.full, borderWidth: 3 },
+  swatch: { width: swatchSize, height: swatchSize, borderRadius: radius.full, borderWidth: borderWidth.thick },
 });

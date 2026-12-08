@@ -7,7 +7,10 @@ import { Linking, StyleSheet, View } from "react-native";
 import { showDialog } from "@/components/Dialog";
 import { AppText, BackButton, Button, EmptyState, Header, IconButton, Screen } from "@/components/ui";
 import { useBooks } from "@/features/books/hooks/useBooks";
+import { haptics } from "@/features/settings/haptics";
+import { mediaColors } from "@/theme/colors";
 import { radius } from "@/theme/radius";
+import { borderWidth, scanGuide } from "@/theme/sizes";
 import { spacing } from "@/theme/spacing";
 import { useColors } from "@/theme/useColors";
 
@@ -54,6 +57,7 @@ function Scanner() {
           // 978/979 prefixes are books; the callback fires repeatedly.
           if (done.current || !/^97[89]\d{10}$/.test(data)) return;
           done.current = true;
+          haptics.isbnScanned();
           const owned = books.find((book) => book.isbn === data);
           if (!owned) return toForm(data);
           router.replace({ pathname: "/books/[id]", params: { id: owned.id } });
@@ -73,7 +77,7 @@ function Scanner() {
             <IconButton
               icon={torch ? FlashlightOff : Flashlight}
               label={torch ? "Turn off light" : "Turn on light"}
-              color="#FFFFFF"
+              color={mediaColors.foreground}
               onPress={() => setTorch(!torch)}
             />
           </View>
@@ -87,15 +91,14 @@ function Scanner() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   overlay: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.xl },
-  guide: { width: "75%", height: 140, borderWidth: 2, borderRadius: radius.lg },
-  // The camera feed is the backdrop in both themes, so these colours are fixed.
+  guide: { ...scanGuide, borderWidth: borderWidth.medium, borderRadius: radius.lg },
   hint: {
-    backgroundColor: "rgba(0, 0, 0, 0.6)",
+    backgroundColor: mediaColors.scrim,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
     borderRadius: radius.full,
   },
-  hintText: { color: "#FFFFFF" },
+  hintText: { color: mediaColors.foreground },
   actions: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  torch: { backgroundColor: "rgba(0, 0, 0, 0.6)", borderRadius: radius.full },
+  torch: { backgroundColor: mediaColors.scrim, borderRadius: radius.full },
 });

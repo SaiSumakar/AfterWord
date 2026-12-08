@@ -3,6 +3,7 @@ import { Keyboard, Modal, Platform, Pressable, StyleSheet, View } from "react-na
 import { create } from "zustand";
 
 import { radius } from "@/theme/radius";
+import { dialogMaxWidth } from "@/theme/sizes";
 import { spacing } from "@/theme/spacing";
 import { useColors } from "@/theme/useColors";
 
@@ -98,6 +99,6 @@ export function DialogHost() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, alignItems: "center", justifyContent: "center", padding: spacing["2xl"] },
-  card: { width: "100%", maxWidth: 340, gap: spacing.md, padding: spacing.lg, borderRadius: radius["2xl"] },
+  card: { width: "100%", maxWidth: dialogMaxWidth, gap: spacing.md, padding: spacing.lg, borderRadius: radius["2xl"] },
   buttons: { gap: spacing.sm, marginTop: spacing.sm },
 });

@@ -1,11 +1,8 @@
-
 /**
  * Centralized typography configuration for Afterword.
  *
- * MVP:
- * - Manrope is used throughout the application.
- * - Application and reading typography are separated
- *   to allow independent customization in future versions.
+ * - Manrope is used for the interface and for the reader's own words.
+ * - Lora, a serif, is used only for quotes from books.
  */
 
 export const fontFamily = {
@@ -21,6 +18,11 @@ export const fontFamily = {
     medium: "Manrope_500Medium",
     semibold: "Manrope_600SemiBold",
     bold: "Manrope_700Bold",
+  },
+
+  /** Words quoted from a book. */
+  quote: {
+    regular: "Lora_400Regular",
   },
 } as const;
 
@@ -48,6 +50,8 @@ export const lineHeight = {
   normal: 1.5,
   relaxed: 1.7,
   reading: 1.85,
+  /** Note and quote text, at every note text size. */
+  note: 1.6,
 } as const;
 
 /**
@@ -105,4 +109,57 @@ export const textStyles = {
     fontSize: fontSize.base,
     lineHeight: fontSize.base * lineHeight.reading,
   },
+
+  button: {
+    fontFamily: fontFamily.app.semibold,
+    fontSize: fontSize.base,
+  },
+
+  input: {
+    fontFamily: fontFamily.app.regular,
+    fontSize: fontSize.base,
+  },
+
+  /** The title field of the note editor. */
+  noteTitle: {
+    fontFamily: fontFamily.app.bold,
+    fontSize: fontSize["2xl"],
+    lineHeight: fontSize["2xl"] * lineHeight.tight,
+  },
+
+  /** Short emphasised labels, such as "p." before a page number. */
+  label: {
+    fontFamily: fontFamily.app.semibold,
+    fontSize: fontSize.sm,
+  },
+
+  /** The large opening quotation mark on quote cards. */
+  quoteMark: {
+    fontFamily: fontFamily.quote.regular,
+    fontSize: fontSize["5xl"],
+    lineHeight: fontSize["5xl"],
+  },
 } as const;
+
+/** Note text size in points for each "Note text size" setting. */
+export const noteFontSizes = {
+  small: 14,
+  medium: 16,
+  large: 18,
+  "extra-large": 20,
+} as const;
+
+/** Previews such as note cards are one step smaller than the editor. */
+export const notePreviewStep = 2;
+
+/** Size and line height for note text at `size` points. */
+export const noteText = (size: number) => ({
+  fontSize: size,
+  lineHeight: Math.round(size * lineHeight.note),
+});
+
+/** Like `noteText`, in the serif used for quotes. */
+export const quoteText = (size: number) => ({
+  ...noteText(size),
+  fontFamily: fontFamily.quote.regular,
+});

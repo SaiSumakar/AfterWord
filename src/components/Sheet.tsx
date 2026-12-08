@@ -37,10 +37,11 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { create } from "zustand";
 
+import { duration, pressed as pressFeedback } from "@/theme/motion";
 import { radius } from "@/theme/radius";
-import { iconSize, inputSize } from "@/theme/sizes";
+import { iconSize, inputSize, rowHeight, sheet } from "@/theme/sizes";
 import { spacing } from "@/theme/spacing";
-import { fontFamily } from "@/theme/typography";
+import { textStyles } from "@/theme/typography";
 import { useColors } from "@/theme/useColors";
 
 import { AppText } from "./ui";
@@ -51,8 +52,8 @@ export type SheetRef = {
   dismiss: (then?: () => void) => void;
 };
 
-const OPEN_MS = 250;
-const CLOSE_MS = 200;
+const OPEN_MS = duration.sheetOpen;
+const CLOSE_MS = duration.sheetClose;
 
 const useOpenSheets = create(() => ({ count: 0 }));
 
@@ -232,7 +233,7 @@ export function SheetRow({
         Keyboard.dismiss();
         onPress();
       }}
-      style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}
+      style={({ pressed }) => [styles.row, pressed && pressFeedback.dim]}
     >
       {Icon && <Icon size={iconSize.md} color={destructive ? colors.error : colors.textSecondary} />}
       <View style={styles.flex}>
@@ -276,17 +277,16 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radius["2xl"],
     borderTopRightRadius: radius["2xl"],
   },
-  skirt: { position: "absolute", top: "100%", left: 0, right: 0, height: 200 },
+  skirt: { position: "absolute", top: "100%", left: 0, right: 0, height: sheet.skirtHeight },
   header: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.md },
-  handle: { alignSelf: "center", width: 36, height: 4, borderRadius: radius.full },
+  handle: { alignSelf: "center", width: sheet.handleWidth, height: sheet.handleHeight, borderRadius: radius.full },
   scroll: { flexGrow: 0, flexShrink: 1 },
   content: { paddingHorizontal: spacing.lg, gap: spacing.sm },
-  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 48 },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: rowHeight.md },
   input: {
     minHeight: inputSize.md,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
-    fontFamily: fontFamily.app.regular,
-    fontSize: 16,
+    ...textStyles.input,
   },
 });

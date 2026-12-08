@@ -16,21 +16,31 @@ import {
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { pressed as pressFeedback } from "@/theme/motion";
 import { radius } from "@/theme/radius";
-import { buttonSize, iconSize, inputSize } from "@/theme/sizes";
+import { shadows } from "@/theme/shadows";
+import {
+  borderWidth,
+  buttonSize,
+  card,
+  dotSize,
+  headerHeight,
+  iconSize,
+  inputSize,
+  logoSize,
+  tabBar,
+} from "@/theme/sizes";
 import { spacing } from "@/theme/spacing";
-import { fontFamily, textStyles } from "@/theme/typography";
+import { textStyles } from "@/theme/typography";
 import { useColors } from "@/theme/useColors";
 
-/** Height of the floating tab bar: 48pt tabs inside 6pt padding. */
-export const TAB_BAR_HEIGHT = 60;
 /** Gap between the floating tab bar and the bottom of the screen. */
-export const tabBarBottom = (insetBottom: number) => Math.max(insetBottom, 12);
+export const tabBarBottom = (insetBottom: number) => Math.max(insetBottom, tabBar.minBottom);
 
 /** Distance from the screen bottom to just above the floating tab bar. */
 export function useTabBarSpace() {
   const insets = useSafeAreaInsets();
-  return tabBarBottom(insets.bottom) + TAB_BAR_HEIGHT + spacing.base;
+  return tabBarBottom(insets.bottom) + tabBar.height + spacing.base;
 }
 
 /** Bottom padding for a tab screen's scroll content, clear of the tab bar and the FAB. */
@@ -66,6 +76,47 @@ export function AppText({
       ]}
       {...props}
     />
+  );
+}
+
+/**
+ * A content card: surface, hairline border, rounded corners. With `onPress` it
+ * is a button that shrinks slightly while pressed.
+ */
+export function Card({
+  children,
+  compact,
+  onPress,
+  style,
+  accessibilityLabel,
+  accessibilityHint,
+}: {
+  children: ReactNode;
+  /** Tighter padding, for cards in a grid or list. */
+  compact?: boolean;
+  onPress?: () => void;
+  style?: StyleProp<ViewStyle>;
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
+}) {
+  const colors = useColors();
+  const base = [
+    styles.card,
+    compact && styles.cardCompact,
+    { backgroundColor: colors.surface, borderColor: colors.border },
+    style,
+  ];
+  if (!onPress) return <View style={base}>{children}</View>;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
+      onPress={onPress}
+      style={({ pressed }) => [base, pressed && pressFeedback.shrink]}
+    >
+      {children}
+    </Pressable>
   );
 }
 
@@ -155,7 +206,7 @@ export function Button({
       ]}
     >
       {Icon && <Icon size={iconSize.md} color={color} />}
-      <Text style={[styles.buttonText, { color }]}>{title}</Text>
+      <Text style={[textStyles.button, { color }]}>{title}</Text>
     </Pressable>
   );
 }
@@ -181,6 +232,7 @@ export function Fab({
       onPress={onPress}
       style={({ pressed }) => [
         styles.fab,
+        shadows.raised,
         { bottom: bottom ?? tabBarSpace, backgroundColor: colors.primary },
         pressed && styles.pressed,
       ]}
@@ -329,13 +381,20 @@ export function EmptyState({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { textAlign: "center" },
-  pressed: { opacity: 0.6 },
+  pressed: pressFeedback.dim,
+  card: {
+    padding: card.padding,
+    gap: spacing.md,
+    borderRadius: card.radius,
+    borderWidth: borderWidth.hairline,
+  },
+  cardCompact: { padding: card.paddingCompact, gap: spacing.sm },
   header: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
     paddingHorizontal: spacing.base,
-    minHeight: 56,
+    minHeight: headerHeight,
   },
   iconButton: {
     minWidth: buttonSize.md,
@@ -352,7 +411,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     borderRadius: radius.full,
   },
-  buttonText: { fontFamily: fontFamily.app.semibold, fontSize: 15 },
   fab: {
     position: "absolute",
     right: spacing.lg,
@@ -361,11 +419,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.xl,
     alignItems: "center",
     justifyContent: "center",
-    elevation: 6,
-    shadowColor: "#000",
-    shadowOpacity: 0.18,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
   },
   chip: {
     flexDirection: "row",
@@ -375,15 +428,14 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs + 2,
     borderRadius: radius.full,
   },
-  dot: { width: 8, height: 8, borderRadius: radius.full },
+  dot: { width: dotSize.sm, height: dotSize.sm, borderRadius: radius.full },
   chipText: { flexShrink: 1 },
-  logo: { width: 128, height: 128, marginVertical: -spacing["2xl"] },
+  logo: { width: logoSize, height: logoSize, marginVertical: -spacing["2xl"] },
   input: {
     minHeight: inputSize.md,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
-    fontFamily: fontFamily.app.regular,
-    fontSize: 16,
+    ...textStyles.input,
   },
   search: {
     flexDirection: "row",

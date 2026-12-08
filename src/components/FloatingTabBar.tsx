@@ -9,10 +9,13 @@ import {
 } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 
-import { TAB_BAR_HEIGHT, tabBarBottom } from "@/components/ui";
+import { tabBarBottom } from "@/components/ui";
+import { haptics } from "@/features/settings/haptics";
 import { darkColors, lightColors } from "@/theme/colors";
+import { duration, tabGlideDamping } from "@/theme/motion";
+import { shadows } from "@/theme/shadows";
+import { borderWidth, iconSize, tabBar, tabBarInnerRadius } from "@/theme/sizes";
 
-const BAR_PADDING = 6;
 const ICONS = { index: House, library: LibraryBig, notes: NotebookPen, search: Search };
 
 export function FloatingTabBar({
@@ -26,10 +29,10 @@ export function FloatingTabBar({
 
   // The highlight is one view that glides to the focused tab.
   const [barWidth, setBarWidth] = useState(0);
-  const tabWidth = Math.max(barWidth - BAR_PADDING * 2, 0) / state.routes.length;
+  const tabWidth = Math.max(barWidth - tabBar.padding * 2, 0) / state.routes.length;
   const position = useSharedValue(state.index);
   useEffect(() => {
-    position.set(withSpring(state.index, { duration: 350, dampingRatio: 0.85 }));
+    position.set(withSpring(state.index, { duration: duration.tabGlide, dampingRatio: tabGlideDamping }));
   }, [position, state.index]);
   const glide = useAnimatedStyle(() => ({
     transform: [{ translateX: position.value * tabWidth }],
@@ -45,6 +48,7 @@ export function FloatingTabBar({
         onLayout={(event) => setBarWidth(event.nativeEvent.layout.width)}
         style={[
           styles.bar,
+          shadows.floating,
           {
             backgroundColor: colors.surface,
             borderColor: colors.border,
@@ -67,6 +71,7 @@ export function FloatingTabBar({
             });
 
             if (!isFocused && !event.defaultPrevented) {
+              haptics.tabSwitched();
               navigateToTab(route.key);
             }
           };
@@ -88,7 +93,7 @@ export function FloatingTabBar({
               onLongPress={onLongPress}
               style={styles.tab}
             >
-              {Icon && <Icon size={24} color={color} />}
+              {Icon && <Icon size={iconSize.lg} color={color} />}
             </Pressable>
           );
         })}
@@ -100,32 +105,27 @@ export function FloatingTabBar({
 const styles = StyleSheet.create({
   position: {
     position: "absolute",
-    left: 20,
-    right: 20,
+    left: tabBar.inset,
+    right: tabBar.inset,
   },
   bar: {
     flexDirection: "row",
-    padding: BAR_PADDING,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 28,
-    shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
-    elevation: 8,
+    padding: tabBar.padding,
+    borderWidth: borderWidth.hairline,
+    borderRadius: tabBar.radius,
   },
   highlight: {
     position: "absolute",
-    top: BAR_PADDING,
-    bottom: BAR_PADDING,
-    left: BAR_PADDING,
-    borderRadius: 22,
+    top: tabBar.padding,
+    bottom: tabBar.padding,
+    left: tabBar.padding,
+    borderRadius: tabBarInnerRadius,
   },
   tab: {
     flex: 1,
-    minHeight: TAB_BAR_HEIGHT - BAR_PADDING * 2,
+    minHeight: tabBar.height - tabBar.padding * 2,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 22,
+    borderRadius: tabBarInnerRadius,
   },
 });

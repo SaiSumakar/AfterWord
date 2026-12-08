@@ -23,6 +23,8 @@ import { BookCover } from "@/features/books/components/BookCover";
 import { useBooks } from "@/features/books/hooks/useBooks";
 import { openScanner } from "@/features/books/open-scanner";
 import { useSettingsStore } from "@/features/settings/stores/settings.store";
+import { pressed as pressFeedback } from "@/theme/motion";
+import { bookCoverWidth, libraryGrid } from "@/theme/sizes";
 import { spacing } from "@/theme/spacing";
 
 export default function LibraryScreen() {
@@ -99,9 +101,9 @@ export default function LibraryScreen() {
               accessibilityRole="button"
               accessibilityLabel={book.title}
               onPress={() => router.push({ pathname: "/books/[id]", params: { id: book.id } })}
-              style={({ pressed }) => [grid ? styles.tile : styles.row, pressed && styles.pressed]}
+              style={({ pressed }) => [grid ? styles.tile : styles.row, pressed && (grid ? pressFeedback.shrink : styles.pressed)]}
             >
-              <BookCover title={book.title} cover={book.coverImageUri} width={grid ? "100%" : 56} />
+              <BookCover title={book.title} cover={book.coverImageUri} width={grid ? "100%" : bookCoverWidth.sm} />
               <View style={grid ? undefined : styles.flex}>
                 <AppText variant="bodySmall" numberOfLines={grid ? 1 : 2}>
                   {book.title}
@@ -131,12 +133,12 @@ export default function LibraryScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  pressed: { opacity: 0.6 },
+  pressed: pressFeedback.dim,
   searchRow: { flexDirection: "row", alignItems: "center", paddingRight: spacing.sm },
   chips: { gap: spacing.sm, padding: spacing.base },
   content: { paddingHorizontal: spacing.base },
-  grid: { flexDirection: "row", flexWrap: "wrap", columnGap: "3.5%", rowGap: spacing.lg },
+  grid: { flexDirection: "row", flexWrap: "wrap", columnGap: libraryGrid.gap, rowGap: spacing.lg },
   list: { gap: spacing.md },
-  tile: { width: "31%", gap: spacing.xs },
+  tile: { width: libraryGrid.tileWidth, gap: spacing.xs },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md },
 });

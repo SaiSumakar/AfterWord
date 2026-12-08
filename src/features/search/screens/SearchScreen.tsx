@@ -2,12 +2,14 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState, type ComponentRef } from "react";
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 
-import { AppText, EmptyState, Header, Screen, SearchBar, SettingsButton, useTabBarSpace } from "@/components/ui";
+import { AppText, Card, EmptyState, Header, Screen, SearchBar, SettingsButton, useTabBarSpace } from "@/components/ui";
 import { container } from "@/di/container";
 import type { SearchResults } from "@/domain/repositories/search.repository";
 import { showError } from "@/features/books/book-ui";
 import { BookCover } from "@/features/books/components/BookCover";
 import { openNote } from "@/features/notes/open-note";
+import { pressed as pressFeedback } from "@/theme/motion";
+import { bookCoverWidth } from "@/theme/sizes";
 import { spacing } from "@/theme/spacing";
 import { fontFamily } from "@/theme/typography";
 import { useColors } from "@/theme/useColors";
@@ -51,7 +53,7 @@ export default function SearchScreen() {
             onPress={() => router.push({ pathname: "/books/[id]", params: { id: book.id } })}
             style={({ pressed }) => [styles.row, pressed && styles.pressed]}
           >
-            <BookCover title={book.title} cover={book.coverImageUri} width={40} />
+            <BookCover title={book.title} cover={book.coverImageUri} width={bookCoverWidth.xs} />
             <View style={styles.flex}>
               <AppText numberOfLines={1}>{book.title}</AppText>
               <AppText variant="bodySmall" muted>
@@ -63,12 +65,7 @@ export default function SearchScreen() {
 
         {!!results?.notes.length && <AppText variant="cardTitle">Notes</AppText>}
         {results?.notes.map((note) => (
-          <Pressable
-            key={note.id}
-            accessibilityRole="button"
-            onPress={() => openNote({ id: note.id })}
-            style={({ pressed }) => [styles.note, { backgroundColor: colors.surface }, pressed && styles.pressed]}
-          >
+          <Card key={note.id} compact onPress={() => openNote({ id: note.id })} style={styles.note}>
             {/* Matches arrive wrapped in [[ ]], so every odd piece is a hit. */}
             <AppText>
               {note.snippet.split(/\[\[|\]\]/).map((piece, index) => (
@@ -83,7 +80,7 @@ export default function SearchScreen() {
             <AppText variant="caption" muted>
               {[note.bookTitle, note.pageNumber && `p. ${note.pageNumber}`].filter(Boolean).join(" · ")}
             </AppText>
-          </Pressable>
+          </Card>
         ))}
       </ScrollView>
     </Screen>
@@ -92,8 +89,8 @@ export default function SearchScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  pressed: { opacity: 0.6 },
+  pressed: pressFeedback.dim,
   content: { padding: spacing.base, gap: spacing.md },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  note: { padding: spacing.md, borderRadius: 12, gap: spacing.xs },
+  note: { gap: spacing.xs },
 });

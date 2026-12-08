@@ -4,16 +4,10 @@ import { create } from "zustand";
 import { container } from "@/di/container";
 import type { LibraryView, ReadingFontSize, Theme } from "@/domain/settings/setting.types";
 import { SETTING_KEYS } from "@/domain/settings/setting-keys";
+import { noteFontSizes } from "@/theme/typography";
 
 export const THEMES: Theme[] = ["system", "light", "dark"];
 
-/** Point size of note text for each setting value. */
-export const NOTE_FONT_SIZES: Record<ReadingFontSize, number> = {
-  small: 14,
-  medium: 16,
-  large: 18,
-  "extra-large": 20,
-};
 
 interface SettingsState {
   theme: Theme;
@@ -41,7 +35,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
     // Stored values are plain strings, so ignore anything unrecognised.
     const theme = THEMES.find((t) => t === value(SETTING_KEYS.APPEARANCE.THEME)) ?? "system";
     const size = value(SETTING_KEYS.READING.FONT_SIZE);
-    const fontSize = size && size in NOTE_FONT_SIZES ? (size as ReadingFontSize) : "medium";
+    const fontSize = size && size in noteFontSizes ? (size as ReadingFontSize) : "medium";
 
     const libraryView = value(SETTING_KEYS.LIBRARY.VIEW) === "list" ? "list" : "grid";
 
@@ -66,4 +60,4 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   },
 }));
 
-export const useNoteFontSize = () => NOTE_FONT_SIZES[useSettingsStore((s) => s.fontSize)];
+export const useNoteFontSize = (): number => noteFontSizes[useSettingsStore((s) => s.fontSize)];

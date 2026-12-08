@@ -31,12 +31,14 @@ import { PhotoViewer } from "@/features/notes/components/PhotoViewer";
 import { useNotes } from "@/features/notes/hooks/useNotes";
 import { openNote } from "@/features/notes/open-note";
 import { pendingSave, trackSave } from "@/features/notes/pending-saves";
+import { haptics } from "@/features/settings/haptics";
 import { useNoteFontSize } from "@/features/settings/stores/settings.store";
 import { useTags } from "@/features/tags/hooks/useTags";
 import { htmlToPlain, joinQuotes, splitQuotes, textToHtml } from "@/shared/utils/note-text";
 import { radius } from "@/theme/radius";
 import { spacing } from "@/theme/spacing";
-import { fontFamily } from "@/theme/typography";
+import { borderWidth, buttonSize, iconSize, noteEditor, photoAspectRatio } from "@/theme/sizes";
+import { noteText as noteTextStyle, quoteText, textStyles } from "@/theme/typography";
 import { useColors } from "@/theme/useColors";
 
 type Params = { id?: string; bookId?: string };
@@ -159,6 +161,8 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
   const noteId = useRef(note?.id);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const discarded = useRef(false);
+  // Whether this visit stored anything, for the "saved" haptic on leaving.
+  const wrote = useRef(false);
   const bodyRef = useRef<ComponentRef<typeof TextInput>>(null);
   const bookSheet = useRef<SheetRef>(null);
   const tagSheet = useRef<SheetRef>(null);
@@ -219,6 +223,7 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
           : await createNote({ bookId, ...fields });
 
       noteId.current = result.id;
+      wrote.current = true;
       setPersisted(true);
       // Autosave runs while editing: keep photos added or removed during this write.
       const sent = new Set(imageUris);
@@ -258,11 +263,26 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
     return () => clearTimeout(timer);
   }, [currentSnapshot, dirty, persisted]);
 
+  // One quiet tick when the editor closes having saved, not on every autosave.
+  useEffect(() => {
+    const pending = queue;
+    const stored = wrote;
+    const gone = discarded;
+    return () => {
+      void pending.current.then(() => {
+        if (stored.current && !gone.current) haptics.noteSaved();
+      }, () => {});
+    };
+  }, []);
+
   /** Deletes the note once any write in progress has finished, then runs `close`. */
   const deleteNow = async (close: () => void) => {
     try {
       await queue.current.catch(() => {});
-      if (noteId.current) await deleteNote(noteId.current);
+      if (noteId.current) {
+        await deleteNote(noteId.current);
+        haptics.deleted();
+      }
       discarded.current = true;
       close();
     } catch (error) {
@@ -345,8 +365,10 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
   const addPhotos = (source: "camera" | "library") =>
     photoSheet.current?.dismiss(() => void pickPhotos(source));
 
-  const toggleTag = (id: string) =>
+  const toggleTag = (id: string) => {
+    haptics.tagToggled();
     setTagIds((ids) => (ids.includes(id) ? ids.filter((t) => t !== id) : [...ids, id]));
+  };
 
   const addTag = async () => {
     Keyboard.dismiss();
@@ -363,7 +385,7 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
 
   const book = books.find((b) => b.id === bookId);
   const text = { color: colors.textPrimary };
-  const noteText = { fontSize: noteSize, lineHeight: noteSize * 1.7 };
+  const noteText = noteTextStyle(noteSize);
   const active = (on: boolean) => (on ? colors.primaryText : colors.textPrimary);
 
   return (
@@ -421,7 +443,7 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
                 onPress={() => setPhotos((list) => list.filter((p) => p.uri !== photo.uri))}
                 style={[styles.removePhoto, { backgroundColor: colors.surface }]}
               >
-                <X size={18} color={colors.textPrimary} />
+                <X size={iconSize.sm} color={colors.textPrimary} />
               </Pressable>
             </View>
           ))}
@@ -446,7 +468,7 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
                 accessibilityLabel={`Quote ${index + 1}`}
                 placeholderTextColor={colors.textTertiary}
                 multiline
-                style={[styles.flex, styles.body, noteText, { color: colors.textSecondary }]}
+                style={[styles.flex, quoteText(noteSize), { color: colors.textSecondary }]}
               />
               <IconButton
                 icon={X}
@@ -466,7 +488,7 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
             multiline
             scrollEnabled={false}
             textAlignVertical="top"
-            style={[styles.body, noteText, styles.bodyArea, text]}
+            style={[styles.body, noteText, text]}
           />
         </KeyboardAwareScrollView>
 
@@ -501,7 +523,7 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
                       setShowPage(false);
                     }}
                   >
-                    <X size={16} color={colors.textSecondary} />
+                    <X size={iconSize.sm} color={colors.textSecondary} />
                   </Pressable>
                 </View>
               )}
@@ -587,25 +609,24 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   bar: { flexDirection: "row", alignItems: "center", paddingHorizontal: spacing.sm },
-  toolbar: { justifyContent: "space-around", borderTopWidth: StyleSheet.hairlineWidth },
+  toolbar: { justifyContent: "space-around", borderTopWidth: borderWidth.hairline },
   bookChip: { flex: 1, alignItems: "center", gap: spacing.xxs },
   hidden: { opacity: 0 },
   content: { padding: spacing.lg, gap: spacing.md },
-  photo: { width: "100%", aspectRatio: 4 / 3, borderRadius: radius.md },
+  photo: { width: "100%", aspectRatio: photoAspectRatio, borderRadius: radius.md },
   removePhoto: {
     position: "absolute",
     top: spacing.sm,
     right: spacing.sm,
-    width: 32,
-    height: 32,
+    width: buttonSize.xs,
+    height: buttonSize.xs,
     borderRadius: radius.full,
     alignItems: "center",
     justifyContent: "center",
   },
-  title: { fontFamily: fontFamily.app.bold, fontSize: 22 },
-  quote: { flexDirection: "row", alignItems: "flex-start", borderLeftWidth: 3, paddingLeft: spacing.md },
-  body: { fontFamily: fontFamily.reading.regular },
-  bodyArea: { minHeight: 200 },
+  title: textStyles.noteTitle,
+  quote: { flexDirection: "row", alignItems: "flex-start", borderLeftWidth: borderWidth.thick, paddingLeft: spacing.md },
+  body: { ...textStyles.readingBody, minHeight: noteEditor.bodyMinHeight },
   meta: { alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.base, paddingVertical: spacing.sm },
   page: {
     flexDirection: "row",
@@ -614,6 +635,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     borderRadius: radius.full,
   },
-  pageLabel: { fontFamily: fontFamily.app.semibold, fontSize: 13 },
-  pageInput: { minWidth: 36, paddingVertical: spacing.xs, fontFamily: fontFamily.app.regular, fontSize: 13 },
+  pageLabel: textStyles.label,
+  pageInput: { ...textStyles.bodySmall, minWidth: noteEditor.pageInputMinWidth, paddingVertical: spacing.xs },
 });

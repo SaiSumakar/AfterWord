@@ -11,7 +11,9 @@ import { showError, STATUS_LABELS } from "@/features/books/book-ui";
 import { BookCover } from "@/features/books/components/BookCover";
 import { Pulse } from "@/features/books/components/Pulse";
 import { useBooks } from "@/features/books/hooks/useBooks";
+import { haptics } from "@/features/settings/haptics";
 import { lookupISBN } from "@/infrastructure/books/isbn-lookup";
+import { bookCoverWidth } from "@/theme/sizes";
 import { spacing } from "@/theme/spacing";
 import { useColors } from "@/theme/useColors";
 
@@ -84,6 +86,7 @@ export default function BookFormScreen() {
         router.back();
       } else {
         const created = await createBook(data);
+        haptics.bookAdded();
         router.replace({ pathname: "/books/[id]", params: { id: created.id } });
       }
     } catch (error) {
@@ -101,7 +104,7 @@ export default function BookFormScreen() {
       <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <Pressable accessibilityRole="button" accessibilityLabel="Choose cover image" onPress={pickCover} style={styles.cover}>
           <Pulse active={loading && !cover}>
-            <BookCover title={loading ? "" : "Add cover"} cover={cover} width={120} />
+            <BookCover title={loading ? "" : "Add cover"} cover={cover} width={bookCoverWidth["2xl"]} />
           </Pulse>
         </Pressable>
 

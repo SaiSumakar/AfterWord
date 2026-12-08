@@ -4,6 +4,8 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { AppText } from "@/components/ui";
 import { coverUri } from "@/features/books/book-ui";
 import { radius } from "@/theme/radius";
+import { bookCoverAspectRatio } from "@/theme/sizes";
+import { spacing } from "@/theme/spacing";
 import { useColors } from "@/theme/useColors";
 
 export function BookCover({
@@ -41,10 +43,10 @@ export function BookCover({
 
 const styles = StyleSheet.create({
   cover: {
-    aspectRatio: 2 / 3,
+    aspectRatio: bookCoverAspectRatio,
     borderRadius: radius.sm,
     overflow: "hidden",
     justifyContent: "center",
   },
-  title: { textAlign: "center", padding: 4 },
+  title: { textAlign: "center", padding: spacing.xs },
 });

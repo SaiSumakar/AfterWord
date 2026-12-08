@@ -39,6 +39,16 @@ export const lightColors = {
   transparent: "transparent",
 } as const;
 
+/**
+ * Colours for things drawn over photos and the camera, which look the same in
+ * both themes.
+ */
+export const mediaColors = {
+  background: "#000000",
+  foreground: "#FFFFFF",
+  scrim: "rgba(0, 0, 0, 0.6)",
+} as const;
+
 export const darkColors = {
   // Backgrounds
   background: "#191A18",

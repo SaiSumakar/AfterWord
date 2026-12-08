@@ -6,6 +6,7 @@ import { FlatList, Modal, StyleSheet, View, useWindowDimensions } from "react-na
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText, IconButton } from "@/components/ui";
+import { mediaColors } from "@/theme/colors";
 import { spacing } from "@/theme/spacing";
 
 /** Full-screen photos, swiped left and right. Mount it to open it at `start`. */
@@ -46,7 +47,7 @@ export function PhotoViewer({
           )}
         />
         <View style={[styles.bar, { top: insets.top }]}>
-          <IconButton icon={X} label="Close photo" color="#FFFFFF" onPress={onClose} />
+          <IconButton icon={X} label="Close photo" color={mediaColors.foreground} onPress={onClose} />
           {uris.length > 1 && (
             <AppText style={styles.count}>
               {index + 1} / {uris.length}
@@ -59,7 +60,7 @@ export function PhotoViewer({
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#000000" },
+  root: { flex: 1, backgroundColor: mediaColors.background },
   bar: {
     position: "absolute",
     left: spacing.sm,
@@ -68,5 +69,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
-  count: { color: "#FFFFFF" },
+  count: { color: mediaColors.foreground },
 });
