@@ -310,14 +310,16 @@ export function SearchBar({
   value,
   onChangeText,
   placeholder,
+  style,
 }: {
   value: string;
   onChangeText: (value: string) => void;
   placeholder: string;
+  style?: StyleProp<ViewStyle>;
 }) {
   const colors = useColors();
   return (
-    <View style={[styles.search, { backgroundColor: colors.surfaceSecondary }]}>
+    <View style={[styles.search, { backgroundColor: colors.surfaceSecondary }, style]}>
       <Search size={iconSize.md} color={colors.textTertiary} />
       <Input
         value={value}

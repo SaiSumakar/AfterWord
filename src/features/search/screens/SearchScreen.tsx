@@ -68,7 +68,7 @@ export default function SearchScreen() {
   return (
     <Screen>
       <Header title="Search" right={<SettingsButton />} />
-      <SearchBar value={query} onChangeText={setQuery} placeholder="Search books and notes" />
+      <SearchBar value={query} onChangeText={setQuery} placeholder="Search books and notes" style={styles.bar} />
       <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={[styles.content, { paddingBottom: tabBarSpace }]}>
         {!query.trim() && <EmptyState logo title="Find a book or a thought" />}
         {none ? <EmptyState title="No matches this time" message="Try a different word or search for something else." /> : null}
@@ -106,6 +106,7 @@ export default function SearchScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  bar: { marginTop: spacing.sm },
   pressed: pressFeedback.dim,
   content: { padding: spacing.base, gap: spacing.md },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md },

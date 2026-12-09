@@ -13,7 +13,6 @@ import {
   Header,
   IconButton,
   Screen,
-  SearchBar,
   SettingsButton,
   useFabSpace,
 } from "@/components/ui";
@@ -24,12 +23,11 @@ import { useBooks } from "@/features/books/hooks/useBooks";
 import { openScanner } from "@/features/books/open-scanner";
 import { useSettingsStore } from "@/features/settings/stores/settings.store";
 import { pressed as pressFeedback } from "@/theme/motion";
-import { bookCoverWidth, libraryGrid } from "@/theme/sizes";
+import { bookCoverWidth, buttonSize, libraryGrid } from "@/theme/sizes";
 import { spacing } from "@/theme/spacing";
 
 export default function LibraryScreen() {
   const { books } = useBooks();
-  const [query, setQuery] = useState("");
   const [status, setStatus] = useState<BookStatus | null>(null);
   const view = useSettingsStore((state) => state.libraryView);
   const setView = useSettingsStore((state) => state.setLibraryView);
@@ -37,12 +35,7 @@ export default function LibraryScreen() {
   const addSheet = useRef<SheetRef>(null);
   const fabSpace = useFabSpace();
 
-  const needle = query.trim().toLowerCase();
-  const visible = books.filter(
-    (book) =>
-      (!status || book.status === status) &&
-      `${book.title} ${book.authors.join(" ")}`.toLowerCase().includes(needle),
-  );
+  const visible = books.filter((book) => !status || book.status === status);
 
   return (
     <Screen>
@@ -51,19 +44,10 @@ export default function LibraryScreen() {
         right={<SettingsButton />}
       />
       <View style={styles.searchRow}>
-        <View style={styles.flex}>
-          <SearchBar value={query} onChangeText={setQuery} placeholder="Search title or author" />
-        </View>
-        <IconButton
-          icon={grid ? List : LayoutGrid}
-          label={grid ? "Show as list" : "Show as grid"}
-          onPress={() => setView(grid ? "list" : "grid").catch(showError)}
-        />
-      </View>
-      <View>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          style={styles.flex}
           contentContainerStyle={styles.chips}
         >
           <Chip label="All" selected={!status} onPress={() => setStatus(null)} />
@@ -76,6 +60,11 @@ export default function LibraryScreen() {
             />
           ))}
         </ScrollView>
+        <IconButton
+          icon={grid ? List : LayoutGrid}
+          label={grid ? "Show as list" : "Show as grid"}
+          onPress={() => setView(grid ? "list" : "grid").catch(showError)}
+        />
       </View>
 
       <ScrollView
@@ -87,7 +76,7 @@ export default function LibraryScreen() {
           <EmptyState
             logo={!books.length}
             title={books.length ? "No matching books" : "Your shelf is empty"}
-            message={books.length ? "Try another search or filter." : undefined}
+            message={books.length ? "Try another filter." : undefined}
           >
             {!books.length && (
               <Button title="Add your first book" onPress={() => openSheet(addSheet)} />
@@ -134,8 +123,8 @@ export default function LibraryScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   pressed: pressFeedback.dim,
-  searchRow: { flexDirection: "row", alignItems: "center", paddingRight: spacing.sm },
-  chips: { gap: spacing.sm, padding: spacing.base },
+  searchRow: { flexDirection: "row", alignItems: "center", paddingRight: spacing.sm, paddingTop: spacing.xxs, paddingBottom: spacing.sm },
+  chips: { gap: spacing.sm, paddingHorizontal: spacing.base, minHeight: buttonSize.md, alignItems: "center" },
   content: { paddingHorizontal: spacing.base },
   grid: { flexDirection: "row", flexWrap: "wrap", columnGap: libraryGrid.gap, rowGap: spacing.lg },
   list: { gap: spacing.md },

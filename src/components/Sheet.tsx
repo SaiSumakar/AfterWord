@@ -1,4 +1,4 @@
-import { Check, type LucideIcon } from "lucide-react-native";
+import { Check, Square, SquareCheck, type LucideIcon } from "lucide-react-native";
 import {
   useEffect,
   useImperativeHandle,
@@ -84,10 +84,16 @@ export function Sheet({
   title,
   children,
   onDismiss,
+  heightFraction,
+  pinned,
 }: {
   ref: Ref<SheetRef>;
   title: string;
   children: ReactNode;
+  /** Fixes the sheet at this share of the screen height (0 to 1) instead of fitting its content. */
+  heightFraction?: number;
+  /** Stays put above the scrolling content, e.g. a search field. */
+  pinned?: ReactNode;
   /** Reset unsaved input here. */
   onDismiss?: () => void;
 }) {
@@ -195,6 +201,7 @@ export function Sheet({
                 backgroundColor: colors.surface,
                 maxHeight: window.height - insets.top - keyboardHeight,
               },
+              heightFraction ? { height: Math.round(window.height * heightFraction) } : null,
               slide,
             ]}
           >
@@ -215,6 +222,7 @@ export function Sheet({
               <View style={[styles.handle, { backgroundColor: colors.borderStrong }]} />
               <AppText variant="sectionTitle">{title}</AppText>
             </View>
+            {pinned && <View style={styles.pinned}>{pinned}</View>}
             <ScrollView
               style={styles.scroll}
               keyboardShouldPersistTaps="handled"
@@ -233,33 +241,42 @@ export function SheetRow({
   label,
   icon: Icon,
   selected,
+  checkbox,
   destructive,
   onPress,
 }: {
   label: string;
   icon?: LucideIcon;
   selected?: boolean;
+  /** Shows a checkbox on the left instead of a tick on the right, for multiple choices. */
+  checkbox?: boolean;
   destructive?: boolean;
   onPress: () => void;
 }) {
   const colors = useColors();
   return (
     <Pressable
-      accessibilityRole="button"
       accessibilityState={{ selected }}
+      accessibilityRole={checkbox ? "checkbox" : "button"}
       onPress={() => {
         Keyboard.dismiss();
         onPress();
       }}
       style={({ pressed }) => [styles.row, pressed && pressFeedback.dim]}
     >
+      {checkbox &&
+        (selected ? (
+          <SquareCheck size={iconSize.md} color={colors.primary} />
+        ) : (
+          <Square size={iconSize.md} color={colors.textSecondary} />
+        ))}
       {Icon && <Icon size={iconSize.md} color={destructive ? colors.error : colors.textSecondary} />}
       <View style={styles.flex}>
         <AppText numberOfLines={1} style={destructive && { color: colors.error }}>
           {label}
         </AppText>
       </View>
-      {selected && <Check size={iconSize.md} color={colors.primary} />}
+      {selected && !checkbox && <Check size={iconSize.md} color={colors.primary} />}
     </Pressable>
   );
 }
@@ -299,6 +316,7 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.md },
   handle: { alignSelf: "center", width: sheet.handleWidth, height: sheet.handleHeight, borderRadius: radius.full },
   scroll: { flexGrow: 0, flexShrink: 1 },
+  pinned: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
   content: { paddingHorizontal: spacing.lg, gap: spacing.sm },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: rowHeight.md },
   input: {

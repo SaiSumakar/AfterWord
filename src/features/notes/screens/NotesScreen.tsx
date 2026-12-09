@@ -4,40 +4,50 @@ import { useRef, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 
 import { showDialog } from "@/components/Dialog";
-import { Sheet, SheetRow, type SheetRef, openSheet } from "@/components/Sheet";
-import { Chip, EmptyState, Fab, Header, Screen, SearchBar, SettingsButton, useFabSpace } from "@/components/ui";
+import { PickerSheet } from "@/components/PickerSheet";
+import { type SheetRef, openSheet } from "@/components/Sheet";
+import { Chip, EmptyState, Fab, Header, Screen, SettingsButton, useFabSpace } from "@/components/ui";
 import { useBooks } from "@/features/books/hooks/useBooks";
 import { NoteGrid } from "@/features/notes/components/NoteGrid";
-import { filterNotes, tagsOf } from "@/features/notes/filter-notes";
+import { tagsOf } from "@/features/notes/filter-notes";
 import { useNotes } from "@/features/notes/hooks/useNotes";
 import { openNote } from "@/features/notes/open-note";
+import { buttonSize } from "@/theme/sizes";
 import { spacing } from "@/theme/spacing";
 
 export default function NotesScreen() {
   const { notes } = useNotes();
   const { books } = useBooks();
-  const [query, setQuery] = useState("");
-  const [tagId, setTagId] = useState<string | null>(null);
-  const [bookId, setBookId] = useState<string | null>(null);
+  const [tagIds, setTagIds] = useState<string[]>([]);
+  const [bookIds, setBookIds] = useState<string[]>([]);
   const [oldestFirst, setOldestFirst] = useState(false);
   const bookSheet = useRef<SheetRef>(null);
+  const tagSheet = useRef<SheetRef>(null);
   const fabSpace = useFabSpace();
 
-  const visible = filterNotes(notes, query, tagId)
-    .filter((note) => !bookId || note.bookId === bookId)
+  const tags = tagsOf(notes);
+  // Every filter must match (AND). A note has one book, so the chosen books are alternatives;
+  // the chosen tags must all be on the note.
+  // Every item chosen is the same as no filter.
+  const chosenBooks = bookIds.length === books.length ? [] : bookIds;
+  const chosenTags = tagIds.length === tags.length ? [] : tagIds;
+  const visible = notes
+    .filter((note) => !chosenBooks.length || chosenBooks.includes(note.bookId))
+    .filter((note) => chosenTags.every((id) => note.tags.some((tag) => tag.id === id)))
     .sort((a, b) => (a.createdAt.getTime() - b.createdAt.getTime()) * (oldestFirst ? 1 : -1));
   const bookTitles = new Map(books.map((b) => [b.id, b.title]));
 
-  const selectBook = (id: string | null) => {
-    setBookId(id);
-    bookSheet.current?.dismiss();
-  };
+  /** The chip text: "All", the one chosen name, or the first name plus how many more. */
+  const pillLabel = (ids: string[], names: Map<string, string>, all: string) =>
+    ids.length === 0 || ids.length === names.size
+      ? all
+      : `${names.get(ids[0]) ?? all}${ids.length > 1 ? ` + ${ids.length - 1}` : ""}`;
+  const tagNames = new Map(tags.map((t) => [t.id, t.name]));
 
   return (
     <Screen>
-      <Header title="Notes" right={<SettingsButton />} />
-      <SearchBar value={query} onChangeText={setQuery} placeholder="Search your notes" />
-      <View>
+      <Header title="All Notes" right={<SettingsButton />} />
+      <View style={styles.chipsBox}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           <Chip
             icon={ArrowDownUp}
@@ -47,19 +57,16 @@ export default function NotesScreen() {
           />
           <Chip
             dropdown
-            label={(bookId && bookTitles.get(bookId)) || "All books"}
-            selected={!!bookId}
+            label={pillLabel(bookIds, bookTitles, "All books")}
+            selected={!!chosenBooks.length}
             onPress={() => openSheet(bookSheet)}
           />
-          {tagsOf(notes).map((tag) => (
-            <Chip
-              key={tag.id}
-              label={tag.name}
-              color={tag.color}
-              selected={tagId === tag.id}
-              onPress={() => setTagId(tagId === tag.id ? null : tag.id)}
-            />
-          ))}
+          <Chip
+            dropdown
+            label={pillLabel(tagIds, tagNames, "All tags")}
+            selected={!!chosenTags.length}
+            onPress={() => openSheet(tagSheet)}
+          />
         </ScrollView>
       </View>
 
@@ -69,7 +76,7 @@ export default function NotesScreen() {
           <EmptyState
             logo={!notes.length}
             title={notes.length ? "No matching notes" : "Your thoughts will live here"}
-            message={notes.length ? "Try another search or filter." : "Tap + to write your first note."}
+            message={notes.length ? "Try another filter." : "Tap + to write your first note."}
           />
         )}
       </ScrollView>
@@ -87,16 +94,27 @@ export default function NotesScreen() {
         }
       />
 
-      <Sheet ref={bookSheet} title="Filter by book">
-        <SheetRow label="All books" selected={!bookId} onPress={() => selectBook(null)} />
-        {books.map((b) => (
-          <SheetRow key={b.id} label={b.title} selected={b.id === bookId} onPress={() => selectBook(b.id)} />
-        ))}
-      </Sheet>
+      <PickerSheet
+        ref={bookSheet}
+        title="Filter by book"
+        allLabel="All books"
+        items={books.map((b) => ({ id: b.id, label: b.title }))}
+        selectedIds={bookIds}
+        onChange={setBookIds}
+      />
+      <PickerSheet
+        ref={tagSheet}
+        title="Filter by tag"
+        allLabel="All tags"
+        items={tags.map((t) => ({ id: t.id, label: t.name }))}
+        selectedIds={tagIds}
+        onChange={setTagIds}
+      />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  chips: { gap: spacing.sm, padding: spacing.base },
+  chips: { gap: spacing.sm, paddingHorizontal: spacing.base, minHeight: buttonSize.md, alignItems: "center" },
+  chipsBox: { paddingTop: spacing.xxs, paddingBottom: spacing.sm },
 });
