@@ -35,6 +35,7 @@ import { haptics } from "@/features/settings/haptics";
 import { useNoteFontSize } from "@/features/settings/stores/settings.store";
 import { useTags } from "@/features/tags/hooks/useTags";
 import { htmlToPlain, joinQuotes, splitQuotes, textToHtml } from "@/shared/utils/note-text";
+import { pressed as pressFeedback } from "@/theme/motion";
 import { radius } from "@/theme/radius";
 import { spacing } from "@/theme/spacing";
 import { borderWidth, buttonSize, iconSize, noteEditor, photoAspectRatio } from "@/theme/sizes";
@@ -396,9 +397,18 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
           <View style={styles.bookChip}>
             {/* A saved note cannot move to another book, so it shows the title as plain text. */}
             {persisted ? (
-              <AppText variant="bodySmall" muted numberOfLines={1}>
-                {book?.title}
-              </AppText>
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel={`Open ${book?.title ?? "book"}`}
+                disabled={!book}
+                hitSlop={spacing.sm}
+                onPress={() => book && router.push({ pathname: "/books/[id]", params: { id: book.id } })}
+                style={({ pressed }) => pressed && styles.pressed}
+              >
+                <AppText variant="bodySmall" numberOfLines={1} style={{ color: colors.primaryText }}>
+                  {book?.title}
+                </AppText>
+              </Pressable>
             ) : (
               <Chip selected dropdown label={book?.title ?? "Choose book"} onPress={() => openSheet(bookSheet)} />
             )}
@@ -612,6 +622,7 @@ const styles = StyleSheet.create({
   toolbar: { justifyContent: "space-around", borderTopWidth: borderWidth.hairline },
   bookChip: { flex: 1, alignItems: "center", gap: spacing.xxs },
   hidden: { opacity: 0 },
+  pressed: pressFeedback.dim,
   content: { padding: spacing.lg, gap: spacing.md },
   photo: { width: "100%", aspectRatio: photoAspectRatio, borderRadius: radius.md },
   removePhoto: {

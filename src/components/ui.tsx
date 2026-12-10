@@ -315,11 +315,13 @@ export function SearchBar({
   onChangeText,
   placeholder,
   style,
+  onSubmitEditing,
 }: {
   value: string;
   onChangeText: (value: string) => void;
   placeholder: string;
   style?: StyleProp<ViewStyle>;
+  onSubmitEditing?: () => void;
 }) {
   const colors = useColors();
   return (
@@ -331,6 +333,7 @@ export function SearchBar({
         placeholder={placeholder}
         accessibilityLabel={placeholder}
         returnKeyType="search"
+        onSubmitEditing={onSubmitEditing}
         style={styles.searchInput}
       />
       {value !== "" && (

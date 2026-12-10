@@ -8,6 +8,20 @@ import { noteFontSizes } from "@/theme/typography";
 
 export const THEMES: Theme[] = ["system", "light", "dark"];
 
+const MAX_RECENT_SEARCHES = 8;
+
+/** The stored list, or empty if it is missing or not what we wrote. */
+function parseRecentSearches(raw: string | undefined): string[] {
+  try {
+    const list: unknown = JSON.parse(raw ?? "[]");
+    return Array.isArray(list)
+      ? list.filter((item): item is string => typeof item === "string").slice(0, MAX_RECENT_SEARCHES)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
 
 interface SettingsState {
   theme: Theme;
@@ -15,7 +29,11 @@ interface SettingsState {
   libraryView: LibraryView;
   /** Epoch ms of the last backup export, or null if never. */
   lastBackupAt: number | null;
+  /** Newest first. */
+  recentSearches: string[];
   load: () => Promise<void>;
+  addRecentSearch: (query: string) => Promise<void>;
+  clearRecentSearches: () => Promise<void>;
   setTheme: (theme: Theme) => Promise<void>;
   setFontSize: (fontSize: ReadingFontSize) => Promise<void>;
   setLibraryView: (libraryView: LibraryView) => Promise<void>;
@@ -25,11 +43,15 @@ interface SettingsState {
 const applyTheme = (theme: Theme) =>
   Appearance.setColorScheme(theme === "system" ? "unspecified" : theme);
 
-export const useSettingsStore = create<SettingsState>((set) => ({
+const saveRecentSearches = (list: string[]) =>
+  container.settingsService.set({ key: SETTING_KEYS.SEARCH.RECENT, value: JSON.stringify(list) });
+
+export const useSettingsStore = create<SettingsState>((set, get) => ({
   theme: "system",
   fontSize: "medium",
   libraryView: "grid",
   lastBackupAt: null,
+  recentSearches: [],
 
   load: async () => {
     const rows = await container.settingsService.getAll();
@@ -46,7 +68,26 @@ export const useSettingsStore = create<SettingsState>((set) => ({
     const lastBackupAt = backedUp > 0 ? backedUp : null;
 
     applyTheme(theme);
-    set({ theme, fontSize, libraryView, lastBackupAt });
+    const recentSearches = parseRecentSearches(value(SETTING_KEYS.SEARCH.RECENT));
+
+    set({ theme, fontSize, libraryView, lastBackupAt, recentSearches });
+  },
+
+  addRecentSearch: async (query) => {
+    const text = query.trim();
+    if (!text) return;
+    // The same search typed in another case moves to the top instead of repeating.
+    const recentSearches = [
+      text,
+      ...get().recentSearches.filter((item) => item.toLowerCase() !== text.toLowerCase()),
+    ].slice(0, MAX_RECENT_SEARCHES);
+    set({ recentSearches });
+    await saveRecentSearches(recentSearches);
+  },
+
+  clearRecentSearches: async () => {
+    set({ recentSearches: [] });
+    await saveRecentSearches([]);
   },
 
   setTheme: async (theme) => {

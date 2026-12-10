@@ -14,6 +14,9 @@ export const SETTING_KEYS = {
   NOTES: {
     SORT_ORDER: "notes_sort_order",
   },
+  SEARCH: {
+    RECENT: "recent_searches",
+  },
   BACKUP: {
     LAST_BACKUP_AT: "last_backup_at",
   },

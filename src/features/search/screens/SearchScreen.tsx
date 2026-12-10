@@ -1,4 +1,5 @@
 import { router, useFocusEffect } from "expo-router";
+import { History } from "lucide-react-native";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
@@ -8,8 +9,9 @@ import type { SearchResults } from "@/domain/repositories/search.repository";
 import { showError } from "@/features/books/book-ui";
 import { BookCover } from "@/features/books/components/BookCover";
 import { openNote } from "@/features/notes/open-note";
+import { useSettingsStore } from "@/features/settings/stores/settings.store";
 import { pressed as pressFeedback } from "@/theme/motion";
-import { bookCoverWidth } from "@/theme/sizes";
+import { bookCoverWidth, buttonSize, iconSize } from "@/theme/sizes";
 import { spacing } from "@/theme/spacing";
 import { fontFamily } from "@/theme/typography";
 import { useColors } from "@/theme/useColors";
@@ -42,6 +44,10 @@ export default function SearchScreen() {
   const [searched, setSearched] = useState("");
   const [results, setResults] = useState<(SearchResults & { query: string }) | null>(null);
   const tabBarSpace = useTabBarSpace();
+  const colors = useColors();
+  const recentSearches = useSettingsStore((s) => s.recentSearches);
+  // Kept when a search is acted on (submitted or a result opened), not on every keystroke.
+  const remember = () => void useSettingsStore.getState().addRecentSearch(query).catch(showError);
 
   useEffect(() => {
     const timer = setTimeout(() => setSearched(query.trim()), DEBOUNCE_MS);
@@ -68,9 +74,47 @@ export default function SearchScreen() {
   return (
     <Screen>
       <Header title="Search" right={<SettingsButton />} />
-      <SearchBar value={query} onChangeText={setQuery} placeholder="Search books and notes" style={styles.bar} />
+      <SearchBar
+        value={query}
+        onChangeText={setQuery}
+        onSubmitEditing={remember}
+        placeholder="Search books and notes"
+        style={styles.bar}
+      />
       <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={[styles.content, { paddingBottom: tabBarSpace }]}>
-        {!query.trim() && <EmptyState logo title="Find a book or a thought" />}
+        {!query.trim() && recentSearches.length === 0 && <EmptyState logo title="Find a book or a thought" />}
+        {!query.trim() && recentSearches.length > 0 && (
+          <View>
+            <View style={styles.recentHeader}>
+              <AppText variant="cardTitle">Recent</AppText>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Clear recent searches"
+                hitSlop={spacing.sm}
+                onPress={() => void useSettingsStore.getState().clearRecentSearches().catch(showError)}
+                style={({ pressed }) => pressed && styles.pressed}
+              >
+                <AppText variant="bodySmall" style={{ color: colors.primaryText }}>
+                  Clear
+                </AppText>
+              </Pressable>
+            </View>
+            {recentSearches.map((item) => (
+              <Pressable
+                key={item}
+                accessibilityRole="button"
+                accessibilityLabel={`Search for ${item}`}
+                onPress={() => setQuery(item)}
+                style={({ pressed }) => [styles.recent, pressed && styles.pressed]}
+              >
+                <History size={iconSize.sm} color={colors.textTertiary} />
+                <AppText numberOfLines={1} style={styles.flex}>
+                  {item}
+                </AppText>
+              </Pressable>
+            ))}
+          </View>
+        )}
         {none ? <EmptyState title="No matches this time" message="Try a different word or search for something else." /> : null}
 
         {!!shown?.books.length && <AppText variant="cardTitle">Books</AppText>}
@@ -79,7 +123,10 @@ export default function SearchScreen() {
             key={book.id}
             accessibilityRole="button"
             accessibilityLabel={`${book.title}, ${book.authors.join(", ")}`}
-            onPress={() => router.push({ pathname: "/books/[id]", params: { id: book.id } })}
+            onPress={() => {
+              remember();
+              router.push({ pathname: "/books/[id]", params: { id: book.id } });
+            }}
             style={({ pressed }) => [styles.row, pressed && styles.pressed]}
           >
             <BookCover title={book.title} cover={book.coverImageUri} width={bookCoverWidth.xs} />
@@ -92,7 +139,15 @@ export default function SearchScreen() {
 
         {!!shown?.notes.length && <AppText variant="cardTitle">Notes</AppText>}
         {shown?.notes.map((note) => (
-          <Card key={note.id} compact onPress={() => openNote({ id: note.id })} style={styles.note}>
+          <Card
+            key={note.id}
+            compact
+            onPress={() => {
+              remember();
+              openNote({ id: note.id });
+            }}
+            style={styles.note}
+          >
             <Marked text={note.snippet} />
             <AppText variant="caption" muted>
               {[note.bookTitle, note.pageNumber && `p. ${note.pageNumber}`].filter(Boolean).join(" · ")}
@@ -111,4 +166,6 @@ const styles = StyleSheet.create({
   content: { padding: spacing.base, gap: spacing.md },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   note: { gap: spacing.xs },
+  recentHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  recent: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: buttonSize.md },
 });

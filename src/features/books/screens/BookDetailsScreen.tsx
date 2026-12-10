@@ -110,7 +110,7 @@ export default function BookDetailsScreen() {
               onPress={() => openSheet(pageSheet)}
               style={({ pressed }) => pressed && styles.pressed}
             >
-              <ProgressBar book={book} />
+              <ProgressBar book={book} notePages={bookNotes.map((note) => note.pageNumber)} />
             </Pressable>
           </View>
         </View>

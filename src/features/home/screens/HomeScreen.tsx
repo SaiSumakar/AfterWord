@@ -73,7 +73,13 @@ export default function HomeScreen() {
           </EmptyState>
         )}
 
-        {hero && <Hero book={hero} lastNote={lastNote.get(hero.id)} />}
+        {hero && (
+          <Hero
+            book={hero}
+            lastNote={lastNote.get(hero.id)}
+            notePages={notes.filter((note) => note.bookId === hero.id).map((note) => note.pageNumber)}
+          />
+        )}
 
         {others.length > 0 && (
           <Section title="Also reading">
@@ -144,7 +150,7 @@ function Shelf({ books, progress }: { books: Book[]; progress?: boolean }) {
   );
 }
 
-function Hero({ book, lastNote }: { book: Book; lastNote?: Date }) {
+function Hero({ book, lastNote, notePages }: { book: Book; lastNote?: Date; notePages: (number | null)[] }) {
   const pageSheet = useRef<SheetRef>(null);
   return (
     <Card style={styles.hero}>
@@ -165,7 +171,7 @@ function Hero({ book, lastNote }: { book: Book; lastNote?: Date }) {
         onPress={() => openSheet(pageSheet)}
         style={({ pressed }) => pressed && styles.pressed}
       >
-        <ProgressBar book={book} right={lastNote && `last note ${ago(lastNote)}`} />
+        <ProgressBar book={book} notePages={notePages} right={lastNote && `last note ${ago(lastNote)}`} />
       </Pressable>
       <Button icon={Plus} title="Add a thought" onPress={() => openNote({ bookId: book.id })} />
       <PageSheet ref={pageSheet} book={book} onDone={(then) => pageSheet.current?.dismiss(then)} />

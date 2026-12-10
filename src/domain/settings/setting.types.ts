@@ -50,6 +50,9 @@ export interface SettingValueMap {
 
   notes_sort_order: NotesSortOrder;
 
+  /** JSON array of recent search texts, newest first. */
+  recent_searches: string;
+
   /** Epoch milliseconds of the last export, as a string. */
   last_backup_at: string;
 }
