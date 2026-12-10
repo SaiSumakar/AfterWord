@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: rowHeight.sm },
   pressed: pressFeedback.dim,
   dot: { width: dotSize.md, height: dotSize.md, borderRadius: radius.full },
-  colors: { flexDirection: "row", flexWrap: "wrap", rowGap: spacing.md },
-  swatchCell: { width: "20%", alignItems: "center" }, // five per row
+  colors: { flexDirection: "row", flexWrap: "wrap", rowGap: spacing.md, paddingVertical: spacing.md },
+  swatchCell: { width: "25%", alignItems: "center" }, // five per row
   swatch: { width: swatchSize, height: swatchSize, borderRadius: radius.full, borderWidth: borderWidth.thick },
 });

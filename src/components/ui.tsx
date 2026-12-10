@@ -249,6 +249,7 @@ export function Chip({
   color,
   icon: Icon,
   dropdown,
+  grow,
   accessibilityHint,
 }: {
   label: string;
@@ -259,6 +260,8 @@ export function Chip({
   icon?: LucideIcon;
   /** Shows a chevron: the chip opens a list of choices. */
   dropdown?: boolean;
+  /** Takes a share of the free width in a row, sized by its label, instead of hugging it. */
+  grow?: boolean;
 }) {
   const colors = useColors();
   const tint = selected ? colors.primaryText : colors.textSecondary;
@@ -272,6 +275,7 @@ export function Chip({
       onPress={onPress}
       style={({ pressed }) => [
         styles.chip,
+        grow && styles.chipGrow,
         {
           backgroundColor: selected ? colors.primaryLight : colors.surfaceSecondary,
         },
@@ -427,6 +431,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs + 2,
     borderRadius: radius.full,
   },
+  chipGrow: { flexGrow: 1, flexShrink: 1, justifyContent: "center", minWidth: 0 },
   dot: { width: dotSize.sm, height: dotSize.sm, borderRadius: radius.full },
   chipText: { flexShrink: 1 },
   logo: { width: logoSize, height: logoSize, marginVertical: -spacing["2xl"] },

@@ -48,26 +48,27 @@ export default function NotesScreen() {
     <Screen>
       <Header title="All Notes" right={<SettingsButton />} />
       <View style={styles.chipsBox}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-          <Chip
-            icon={ArrowDownUp}
-            label={oldestFirst ? "Oldest first" : "Newest first"}
-            accessibilityHint="Reverses the order"
-            onPress={() => setOldestFirst(!oldestFirst)}
-          />
-          <Chip
-            dropdown
-            label={pillLabel(bookIds, bookTitles, "All books")}
-            selected={!!chosenBooks.length}
-            onPress={() => openSheet(bookSheet)}
-          />
-          <Chip
-            dropdown
-            label={pillLabel(tagIds, tagNames, "All tags")}
-            selected={!!chosenTags.length}
-            onPress={() => openSheet(tagSheet)}
-          />
-        </ScrollView>
+        <Chip
+          grow
+          icon={ArrowDownUp}
+          label={oldestFirst ? "Oldest first" : "Newest first"}
+          accessibilityHint="Reverses the order"
+          onPress={() => setOldestFirst(!oldestFirst)}
+        />
+        <Chip
+          grow
+          dropdown
+          label={pillLabel(bookIds, bookTitles, "All books")}
+          selected={!!chosenBooks.length}
+          onPress={() => openSheet(bookSheet)}
+        />
+        <Chip
+          grow
+          dropdown
+          label={pillLabel(tagIds, tagNames, "All tags")}
+          selected={!!chosenTags.length}
+          onPress={() => openSheet(tagSheet)}
+        />
       </View>
 
       <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingBottom: fabSpace }}>
@@ -115,6 +116,13 @@ export default function NotesScreen() {
 }
 
 const styles = StyleSheet.create({
-  chips: { gap: spacing.sm, paddingHorizontal: spacing.base, minHeight: buttonSize.md, alignItems: "center" },
-  chipsBox: { paddingTop: spacing.xxs, paddingBottom: spacing.sm },
+  chipsBox: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.base,
+    minHeight: buttonSize.md,
+    alignItems: "center",
+    marginTop: spacing.xxs,
+    marginBottom: spacing.sm,
+  },
 });
