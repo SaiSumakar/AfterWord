@@ -7,6 +7,9 @@
     "icon": "./assets/images/app-icon.png",
     "scheme": "afterword",
     "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "com.saisumakar.AfterWord"
+    },
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#3E5645",
@@ -43,6 +46,23 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "9d98bc8e-749f-45f6-b1fc-e254d8ec3489"
+      }
+    },
+    "owner": "saisumakar",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/9d98bc8e-749f-45f6-b1fc-e254d8ec3489"
     }
   }
 }
