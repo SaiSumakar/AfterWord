@@ -9,7 +9,7 @@ import migrations from "./migrations/migrations";
 const DATABASE_NAME = "afterword.db";
 
 // Database instance type
-export type Database = ExpoSQLiteDatabase;
+export type Database = ExpoSQLiteDatabase & { $client: SQLite.SQLiteDatabase };
 
 // Singleton database instance
 let db: Database | null = null;

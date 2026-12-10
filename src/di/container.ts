@@ -1,3 +1,4 @@
+import { BackupService } from "@/application/backup.service";
 import { BookService } from "@/application/book.service";
 import { NoteService } from "@/application/note.service";
 import { TagService } from "@/application/tag.service";
@@ -13,11 +14,14 @@ import { SQLiteNoteTagRepository } from "@/infrastructure/database/repositories/
 import { SQLiteTagRepository } from "@/infrastructure/database/repositories/sqlite-tag.repository";
 import { SQLiteSearchRepository } from "@/infrastructure/database/repositories/sqlite-search.repository";
 import { SQLiteSettingsRepository } from "@/infrastructure/database/repositories/sqlite-settings.repository";
+import { SQLiteBackupRepository } from "@/infrastructure/database/repositories/sqlite-backup.repository";
 
 import {
   deleteImage,
   deleteImages,
   getImageUri,
+  imageExists,
+  importImage,
   saveImage,
   saveRemoteImage,
 } from "@/infrastructure/storage/image-storage";
@@ -28,6 +32,7 @@ interface ServiceInstances {
   tagService: TagService;
   searchService: SearchService;
   settingsService: SettingsService;
+  backupService: BackupService;
 }
 
 let services: ServiceInstances | null = null;
@@ -59,6 +64,9 @@ export const container = {
   get settingsService(): SettingsService {
     return getServices().settingsService;
   },
+  get backupService(): BackupService {
+    return getServices().backupService;
+  },
 };
 
 export async function initializeContainer(): Promise<typeof container> {
@@ -79,6 +87,9 @@ export async function initializeContainer(): Promise<typeof container> {
           deleteImages,
         };
 
+        const searchService = new SearchService(new SQLiteSearchRepository());
+        const settingsService = new SettingsService(new SQLiteSettingsRepository());
+
         services = {
           bookService: new BookService(
             bookRepository,
@@ -95,8 +106,14 @@ export async function initializeContainer(): Promise<typeof container> {
             tagRepository,
           ),
           tagService: new TagService(tagRepository),
-          searchService: new SearchService(new SQLiteSearchRepository()),
-          settingsService: new SettingsService(new SQLiteSettingsRepository()),
+          searchService,
+          settingsService,
+          backupService: new BackupService(
+            new SQLiteBackupRepository(),
+            { getImageUri, imageExists, importImage, deleteImages },
+            searchService,
+            settingsService,
+          ),
         };
 
         return services.searchService.ensureIndex().catch((error: unknown) => {

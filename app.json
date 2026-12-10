@@ -36,7 +36,9 @@
         }
       ],
       "expo-sqlite",
-      "expo-image"
+      "expo-image",
+      "react-native-zip-archive",
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,

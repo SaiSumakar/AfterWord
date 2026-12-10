@@ -13,6 +13,8 @@ interface SettingsState {
   theme: Theme;
   fontSize: ReadingFontSize;
   libraryView: LibraryView;
+  /** Epoch ms of the last backup export, or null if never. */
+  lastBackupAt: number | null;
   load: () => Promise<void>;
   setTheme: (theme: Theme) => Promise<void>;
   setFontSize: (fontSize: ReadingFontSize) => Promise<void>;
@@ -27,6 +29,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   theme: "system",
   fontSize: "medium",
   libraryView: "grid",
+  lastBackupAt: null,
 
   load: async () => {
     const rows = await container.settingsService.getAll();
@@ -39,8 +42,11 @@ export const useSettingsStore = create<SettingsState>((set) => ({
 
     const libraryView = value(SETTING_KEYS.LIBRARY.VIEW) === "list" ? "list" : "grid";
 
+    const backedUp = Number(value(SETTING_KEYS.BACKUP.LAST_BACKUP_AT));
+    const lastBackupAt = backedUp > 0 ? backedUp : null;
+
     applyTheme(theme);
-    set({ theme, fontSize, libraryView });
+    set({ theme, fontSize, libraryView, lastBackupAt });
   },
 
   setTheme: async (theme) => {

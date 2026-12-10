@@ -14,6 +14,9 @@ export const SETTING_KEYS = {
   NOTES: {
     SORT_ORDER: "notes_sort_order",
   },
+  BACKUP: {
+    LAST_BACKUP_AT: "last_backup_at",
+  },
 } as const;
 
 type NestedValue<T> = T[keyof T];

@@ -49,6 +49,9 @@ export interface SettingValueMap {
   library_view: LibraryView;
 
   notes_sort_order: NotesSortOrder;
+
+  /** Epoch milliseconds of the last export, as a string. */
+  last_backup_at: string;
 }
 
 export type SettingValue<K extends keyof SettingValueMap> =

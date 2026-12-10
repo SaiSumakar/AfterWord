@@ -377,6 +377,32 @@ export async function saveImage(
 }
 
 /**
+ * Moves an image from an unpacked backup into the images directory, keeping its
+ * file name (the database rows point to it). Never overwrites.
+ *
+ * @returns true if the image was added, false if one with that name already exists.
+ * @throws ImageStorageError (INVALID_FILE_NAME, FILE_NOT_FOUND, UNSUPPORTED_FORMAT, COPY_FAILED)
+ */
+export async function importImage(sourceUri: string, fileName: string): Promise<boolean> {
+  const destination = fileFor(fileName);
+  if (destination.exists) return false;
+
+  const source = new File(sourceUri);
+  if (!source.exists || source.size === 0) {
+    throw new ImageStorageError('FILE_NOT_FOUND', 'Image is missing from the backup');
+  }
+  await readImageFormat(source); // Rejects files that are not images.
+
+  const directory = ensureImagesDirectory();
+  try {
+    await source.move(new File(directory, fileName));
+  } catch (error) {
+    throw toImageStorageError(error, 'COPY_FAILED', 'Failed to store the imported image');
+  }
+  return true;
+}
+
+/**
  * Resolves the current URI for a stored image. Synchronous and does no
  * existence check, so it is cheap to call for every item in a list.
  * Use `imageExists` when you need to verify the file.
