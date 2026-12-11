@@ -69,7 +69,12 @@ export default function SearchScreen() {
   // Until the first search for this text lands, the last results stay up.
   const shown = query.trim() ? results : null;
   // Only once the results are for exactly this text, or "no matches" flashes before they land.
-  const none = !!shown && shown.query === query.trim() && !shown.books.length && !shown.notes.length;
+  const none =
+    !!shown &&
+    shown.query === query.trim() &&
+    !shown.books.length &&
+    !shown.notes.length &&
+    !shown.summaries.length;
 
   return (
     <Screen>
@@ -135,6 +140,25 @@ export default function SearchScreen() {
               <Marked variant="bodySmall" muted text={book.authorsMarked} />
             </View>
           </Pressable>
+        ))}
+
+        {!!shown?.summaries.length && <AppText variant="cardTitle">Summaries</AppText>}
+        {shown?.summaries.map((summary) => (
+          <Card
+            key={summary.id}
+            compact
+            accessibilityLabel={`Summary of ${summary.bookTitle}`}
+            onPress={() => {
+              remember();
+              openNote({ id: summary.id });
+            }}
+            style={styles.note}
+          >
+            <Marked text={summary.snippet} />
+            <AppText variant="caption" muted>
+              {summary.bookTitle}
+            </AppText>
+          </Card>
         ))}
 
         {!!shown?.notes.length && <AppText variant="cardTitle">Notes</AppText>}

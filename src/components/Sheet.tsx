@@ -1,4 +1,4 @@
-import { Check, Square, SquareCheck, type LucideIcon } from "lucide-react-native";
+import { Check, Square, SquareCheck, X, type LucideIcon } from "lucide-react-native";
 import {
   useEffect,
   useImperativeHandle,
@@ -48,7 +48,7 @@ import { spacing } from "@/theme/spacing";
 import { textStyles } from "@/theme/typography";
 import { useColors } from "@/theme/useColors";
 
-import { AppText } from "./ui";
+import { AppText, IconButton } from "./ui";
 
 export type SheetRef = {
   present: () => void;
@@ -86,6 +86,7 @@ export function Sheet({
   onDismiss,
   heightFraction,
   pinned,
+  closeButton,
 }: {
   ref: Ref<SheetRef>;
   title: string;
@@ -96,6 +97,8 @@ export function Sheet({
   pinned?: ReactNode;
   /** Reset unsaved input here. */
   onDismiss?: () => void;
+  /** Shows a close (✕) button beside the title. */
+  closeButton?: boolean;
 }) {
   const colors = useColors();
   // A Modal is its own window on Android, so its insets are measured inside it.
@@ -220,7 +223,12 @@ export function Sheet({
               onResponderTerminate={springBack}
             >
               <View style={[styles.handle, { backgroundColor: colors.borderStrong }]} />
-              <AppText variant="sectionTitle">{title}</AppText>
+              <View style={styles.titleRow}>
+                <AppText variant="sectionTitle" style={styles.flex}>
+                  {title}
+                </AppText>
+                {closeButton && <IconButton icon={X} label="Close" onPress={close} />}
+              </View>
             </View>
             {pinned && <View style={styles.pinned}>{pinned}</View>}
             <ScrollView
@@ -281,7 +289,7 @@ export function SheetRow({
   );
 }
 
-export function SheetInput({ autoFocus, ...props }: TextInputProps) {
+export function SheetInput({ autoFocus, style, ...props }: TextInputProps) {
   const colors = useColors();
   const input = useRef<ComponentRef<typeof TextInput>>(null);
 
@@ -299,6 +307,7 @@ export function SheetInput({ autoFocus, ...props }: TextInputProps) {
       style={[
         styles.input,
         { color: colors.textPrimary, backgroundColor: colors.surfaceSecondary },
+        style,
       ]}
       {...props}
     />
@@ -314,6 +323,7 @@ const styles = StyleSheet.create({
   },
   skirt: { position: "absolute", top: "100%", left: 0, right: 0, height: sheet.skirtHeight },
   header: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.md },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   handle: { alignSelf: "center", width: sheet.handleWidth, height: sheet.handleHeight, borderRadius: radius.full },
   scroll: { flexGrow: 0, flexShrink: 1 },
   pinned: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },

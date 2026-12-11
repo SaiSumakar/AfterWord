@@ -7,6 +7,8 @@ import {
   check,
 } from "drizzle-orm/sqlite-core";
 
+import { NOTE_KINDS } from "@/domain/entities/note";
+
 import { books } from "./books";
 
 export const notes = sqliteTable(
@@ -30,6 +32,12 @@ export const notes = sqliteTable(
 
     // Optional quotation or passage from the book
     referenceText: text("reference_text"),
+
+    // "note" or "summary" (written when a book is finished). Validated by the service:
+    // a CHECK here would make drizzle-kit rebuild the table and drop the search triggers.
+    kind: text("kind", { enum: NOTE_KINDS })
+      .notNull()
+      .default("note"),
 
     // Position of the note in the book details page
     position: integer("position")

@@ -8,6 +8,7 @@ import { showDialog } from "@/components/Dialog";
 import { Sheet, SheetRow, type SheetRef, openSheet } from "@/components/Sheet";
 import {
   AppText,
+  Card,
   Chip,
   EmptyState,
   Fab,
@@ -20,10 +21,13 @@ import { BOOK_STATUSES } from "@/domain/entities/book";
 import { showError, STATUS_LABELS } from "@/features/books/book-ui";
 import { BookCover } from "@/features/books/components/BookCover";
 import { PageSheet } from "@/features/books/components/PageSheet";
+import { showSummaryPrompt } from "@/features/books/components/SummarySheet";
+import { finishBook } from "@/features/books/finish-book";
 import { ProgressBar } from "@/features/books/components/ProgressBar";
 import { useBooks } from "@/features/books/hooks/useBooks";
 import { haptics } from "@/features/settings/haptics";
 import { filterNotes, tagsOf } from "@/features/notes/filter-notes";
+import { NoteCard } from "@/features/notes/components/NoteCard";
 import { NoteGrid } from "@/features/notes/components/NoteGrid";
 import { useNotes } from "@/features/notes/hooks/useNotes";
 import { openNote } from "@/features/notes/open-note";
@@ -49,7 +53,10 @@ export default function BookDetailsScreen() {
   const bookNotes = notes
     .filter((note) => note.bookId === id)
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-  const visible = filterNotes(bookNotes, query, tagId);
+  // The summary is pinned above the notes, not listed among them.
+  const summary = bookNotes.find((note) => note.kind === "summary");
+  const notesOnly = bookNotes.filter((note) => note.kind !== "summary");
+  const visible = filterNotes(notesOnly, query, tagId);
   const bottom = insets.bottom + spacing.lg;
 
   const back = <IconButton icon={ArrowLeft} label="Back" onPress={() => router.back()} />;
@@ -115,11 +122,29 @@ export default function BookDetailsScreen() {
           </View>
         </View>
 
-        {bookNotes.length > 0 ? (
+        {summary ? (
+          <View style={styles.section}>
+            <AppText variant="cardTitle">Your summary</AppText>
+            <NoteCard note={summary} />
+          </View>
+        ) : (
+          book.status === "FINISHED" && (
+            <Card
+              accessibilityHint="Opens a box to write your summary"
+              onPress={() => showSummaryPrompt(book, `Your thoughts on “${book.title}”`)}
+              style={styles.section}
+            >
+              <AppText variant="cardTitle">Add your summary</AppText>
+              <AppText muted>What will you take away from this book?</AppText>
+            </Card>
+          )
+        )}
+
+        {notesOnly.length > 0 ? (
           <>
             <SearchBar value={query} onChangeText={setQuery} placeholder="Search in this book" />
             <View style={styles.chips}>
-              {tagsOf(bookNotes).map((tag) => (
+              {tagsOf(notesOnly).map((tag) => (
                 <Chip
                   key={tag.id}
                   label={tag.name}
@@ -146,6 +171,11 @@ export default function BookDetailsScreen() {
             label={STATUS_LABELS[status]}
             selected={book.status === status}
             onPress={() => {
+              if (status === "FINISHED" && book.status !== "FINISHED") {
+                // The summary sheet opens once this one has gone.
+                statusSheet.current?.dismiss(() => finishBook(book).catch(showError));
+                return;
+              }
               statusSheet.current?.dismiss();
               if (status === book.status) return;
               updateBook({ id, status })
@@ -183,5 +213,6 @@ const styles = StyleSheet.create({
   hero: { flexDirection: "row", gap: spacing.base, paddingHorizontal: spacing.base },
   info: { flex: 1, gap: spacing.sm },
   row: { flexDirection: "row" },
+  section: { gap: spacing.sm, marginHorizontal: spacing.base },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, paddingHorizontal: spacing.base },
 });

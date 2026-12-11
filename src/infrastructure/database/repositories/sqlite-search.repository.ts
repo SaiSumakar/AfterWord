@@ -66,7 +66,7 @@ export class SQLiteSearchRepository implements SearchRepository {
 
   async search(input: string): Promise<SearchResults> {
     const query = toFtsQuery(input);
-    if (!query) return { books: [], notes: [] };
+    if (!query) return { books: [], notes: [], summaries: [] };
 
     const [bookRows, noteRows] = await Promise.all([
       this.db.all<{
@@ -92,18 +92,29 @@ export class SQLiteSearchRepository implements SearchRepository {
         book_title: string;
         title: string | null;
         page_number: number | null;
+        kind: string;
         snippet: string;
       }>(sql`
-        SELECT n.id, n.book_id, b.title AS book_title, n.title, n.page_number,
+        SELECT n.id, n.book_id, b.title AS book_title, n.title, n.page_number, n.kind,
                snippet(notes_fts, -1, '[[', ']]', '…', 16) AS snippet
         FROM notes_fts
         JOIN notes n ON n.id = notes_fts.note_id
         JOIN books b ON b.id = n.book_id
         WHERE notes_fts MATCH ${query}
-        ORDER BY bm25(notes_fts, 0, 10, 5, 1)
+        -- Summaries first, so the shared limit never crowds them out.
+        ORDER BY n.kind = 'summary' DESC, bm25(notes_fts, 0, 10, 5, 1)
         LIMIT ${NOTE_LIMIT}
       `),
     ]);
+
+    const toNote = (r: (typeof noteRows)[number]) => ({
+      id: r.id,
+      bookId: r.book_id,
+      bookTitle: r.book_title,
+      title: r.title,
+      pageNumber: r.page_number,
+      snippet: r.snippet,
+    });
 
     return {
       books: bookRows.map((r) => {
@@ -117,14 +128,8 @@ export class SQLiteSearchRepository implements SearchRepository {
           authorsMarked: rejoinAuthors(r.authors_marked ?? "", authors),
         };
       }),
-      notes: noteRows.map((r) => ({
-        id: r.id,
-        bookId: r.book_id,
-        bookTitle: r.book_title,
-        title: r.title,
-        pageNumber: r.page_number,
-        snippet: r.snippet,
-      })),
+      notes: noteRows.filter((r) => r.kind !== "summary").map(toNote),
+      summaries: noteRows.filter((r) => r.kind === "summary").map(toNote),
     };
   }
 

@@ -6,6 +6,7 @@ import { Sheet, SheetInput, type SheetRef } from "@/components/Sheet";
 import { AppText, Button } from "@/components/ui";
 import type { Book } from "@/domain/entities/book";
 import { showError } from "@/features/books/book-ui";
+import { finishBook } from "@/features/books/finish-book";
 import { useBooks } from "@/features/books/hooks/useBooks";
 import { pageProgress } from "@/features/books/page-progress";
 import { haptics } from "@/features/settings/haptics";
@@ -41,8 +42,7 @@ export function PageSheet({
               { text: "Not yet", style: "cancel" },
               {
                 text: "Finished",
-                onPress: () =>
-                  updateBook({ id: book.id, status: "FINISHED" }).then(haptics.bookFinished, showError),
+                onPress: () => void finishBook(book).catch(showError),
               },
             ])
         : undefined,

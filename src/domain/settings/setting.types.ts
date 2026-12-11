@@ -53,6 +53,9 @@ export interface SettingValueMap {
   /** JSON array of recent search texts, newest first. */
   recent_searches: string;
 
+  /** Index of the last "book finished" title shown, as a string, so it is not repeated next time. */
+  last_finish_title: string;
+
   /** Epoch milliseconds of the last export, as a string. */
   last_backup_at: string;
 }

@@ -22,6 +22,8 @@ export interface NoteSearchResult {
 export interface SearchResults {
   books: BookSearchResult[];
   notes: NoteSearchResult[];
+  /** Notes written when a book was finished. */
+  summaries: NoteSearchResult[];
 }
 
 /**
@@ -32,6 +34,7 @@ export interface SearchResults {
 export interface SearchRepository {
   /**
    * Search books (title, authors) and notes (title, content, reference text).
+   * Summaries come back on their own, not among the notes.
    */
   search(query: string): Promise<SearchResults>;
 

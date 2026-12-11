@@ -1,6 +1,11 @@
 import type { NoteImage } from "./note_image";
 import type { Tag } from "./tag";
 
+/** A summary is the note written when a book is finished. */
+export const NOTE_KINDS = ["note", "summary"] as const;
+
+export type NoteKind = (typeof NOTE_KINDS)[number];
+
 export interface Note {
   id: string;
 
@@ -18,6 +23,8 @@ export interface Note {
 
   // Optional quotation or passage from the book
   referenceText: string | null;
+
+  kind: NoteKind;
 
   // Position of the note in the book details page
   position: number;
@@ -40,6 +47,7 @@ export interface CreateNoteDTO {
   content?: string | null;
   pageNumber?: number | null;
   referenceText?: string | null;
+  kind?: NoteKind;
 
   position?: number;
   tags?: string[];

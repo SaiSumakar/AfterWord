@@ -23,6 +23,7 @@ export class SQLiteNoteRepository implements NoteRepository {
       content: data.content ?? null,
       pageNumber: data.pageNumber ?? null,
       referenceText: data.referenceText ?? null,
+      kind: data.kind ?? "note",
       position: data.position ?? 0,
       createdAt: now,
       updatedAt: now,

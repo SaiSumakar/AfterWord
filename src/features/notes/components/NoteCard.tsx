@@ -49,6 +49,11 @@ export function NoteCard({
           style={[styles.image, { aspectRatio: image.width && image.height ? image.width / image.height : photoAspectRatio }]}
         />
       )}
+      {note.kind === "summary" && (
+        <AppText variant="caption" style={{ color: colors.primaryText }}>
+          Summary
+        </AppText>
+      )}
       {note.title && <AppText variant="cardTitle">{note.title}</AppText>}
       {quotes.map((quote, index) => (
         <View key={index} style={[styles.quote, { borderColor: colors.primary }]}>

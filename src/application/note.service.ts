@@ -1,11 +1,12 @@
 
-import type {
-  Note,
-  NoteWithDetails,
-  CreateNoteDTO,
-  CreateNoteWithImagesDTO,
-  UpdateNoteDTO,
-  UpdateNoteWithImagesDTO,
+import {
+  NOTE_KINDS,
+  type Note,
+  type NoteWithDetails,
+  type CreateNoteDTO,
+  type CreateNoteWithImagesDTO,
+  type UpdateNoteDTO,
+  type UpdateNoteWithImagesDTO,
 } from "@/domain/entities/note";
 import type { NoteImage } from "@/domain/entities/note_image";
 import type { Tag } from "@/domain/entities/tag";
@@ -469,6 +470,11 @@ export class NoteService {
       "Reference text",
     );
 
+    const kind = data.kind ?? "note";
+    if (!NOTE_KINDS.includes(kind)) {
+      throw new ValidationError("Invalid note kind.");
+    }
+
     // Normalize optional values
     const pageNumber = data.pageNumber ?? null;
     const position = data.position ?? 0;
@@ -507,6 +513,7 @@ export class NoteService {
       content,
       pageNumber,
       referenceText,
+      kind,
       position,
     };
 

@@ -17,6 +17,9 @@ export const SETTING_KEYS = {
   SEARCH: {
     RECENT: "recent_searches",
   },
+  BOOKS: {
+    LAST_FINISH_TITLE: "last_finish_title",
+  },
   BACKUP: {
     LAST_BACKUP_AT: "last_backup_at",
   },

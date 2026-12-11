@@ -21,6 +21,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 
 import { DialogHost } from "@/components/Dialog";
+import { SummarySheetHost } from "@/features/books/components/SummarySheet";
 import { initializeContainer } from "@/di/container";
 import { useBookStore } from "@/features/books/stores/book.store";
 import { useNoteStore } from "@/features/notes/stores/note.store";
@@ -167,6 +168,7 @@ export default function RootLayout() {
         <Stack.Screen name="settings" />
         <Stack.Screen name="tags" />
       </Stack>
+      <SummarySheetHost />
       <DialogHost />
       {/* "auto" follows the in-app theme too: it overrides the colour scheme. */}
       <StatusBar style="auto" />
