@@ -174,6 +174,7 @@ export function SettingsButton() {
 
 export function Button({
   title,
+  label,
   onPress,
   icon: Icon,
   secondary,
@@ -181,7 +182,9 @@ export function Button({
   disabled,
   style,
 }: {
-  title: string;
+  /** Leave out for an icon-only button, and give `label` instead. */
+  title?: string;
+  label?: string;
   onPress: () => void;
   icon?: LucideIcon;
   secondary?: boolean;
@@ -195,6 +198,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
@@ -206,7 +210,7 @@ export function Button({
       ]}
     >
       {Icon && <Icon size={iconSize.md} color={color} />}
-      <Text style={[textStyles.button, { color }]}>{title}</Text>
+      {title && <Text style={[textStyles.button, { color }]}>{title}</Text>}
     </Pressable>
   );
 }

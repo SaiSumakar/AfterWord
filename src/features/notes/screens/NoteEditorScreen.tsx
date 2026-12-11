@@ -1,12 +1,10 @@
 import { Image } from "expo-image";
-import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams, useNavigation, usePreventRemove } from "expo-router";
 import { ArrowLeft, BookOpen, Camera, EllipsisVertical, Hash, ImagePlus, Images, Plus, Quote, Trash2, X } from "lucide-react-native";
 import { useEffect, useEffectEvent, useRef, useState, type ComponentRef } from "react";
 import {
   AppState,
   Keyboard,
-  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -30,6 +28,7 @@ import { useBooks } from "@/features/books/hooks/useBooks";
 import { PhotoViewer } from "@/features/notes/components/PhotoViewer";
 import { useNotes } from "@/features/notes/hooks/useNotes";
 import { openNote } from "@/features/notes/open-note";
+import { pickPhotos as pick } from "@/features/notes/pick-photos";
 import { pendingSave, trackSave } from "@/features/notes/pending-saves";
 import { haptics } from "@/features/settings/haptics";
 import { useNoteFontSize } from "@/features/settings/stores/settings.store";
@@ -42,7 +41,12 @@ import { borderWidth, buttonSize, iconSize, noteEditor, photoAspectRatio } from 
 import { noteText as noteTextStyle, quoteText, textStyles } from "@/theme/typography";
 import { useColors } from "@/theme/useColors";
 
-type Params = { id?: string; bookId?: string };
+type Params = {
+  id?: string;
+  bookId?: string;
+  /** A photo to start the note with, taken before the editor opened. */
+  photo?: string;
+};
 
 export default function NoteEditorScreen() {
   const params = useLocalSearchParams<Params>();
@@ -149,9 +153,10 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
   const [page, setPage] = useState(start.page);
   const [tagIds, setTagIds] = useState(start.tagIds);
   // A failed save may already have deleted some stored photos.
-  const [photos, setPhotos] = useState(() =>
-    start.photos.filter((p) => !p.id || stored.photos.some((s) => s.id === p.id)),
-  );
+  const [photos, setPhotos] = useState(() => [
+    ...start.photos.filter((p) => !p.id || stored.photos.some((s) => s.id === p.id)),
+    ...(params.photo && !note ? [{ uri: params.photo }] : []),
+  ]);
   const [showPage, setShowPage] = useState(!!start.page);
   const [newTag, setNewTag] = useState("");
   const [tagError, setTagError] = useState("");
@@ -171,11 +176,6 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
   const menuSheet = useRef<SheetRef>(null);
 
   const isNew = !note;
-  useEffect(() => {
-    if (!isNew) return;
-    const timer = setTimeout(() => bodyRef.current?.focus(), 300); // after the page transition
-    return () => clearTimeout(timer);
-  }, [isNew]);
 
   const current = { title, body, quotes, page, tagIds, photos };
   const currentSnapshot = snapshot(current);
@@ -328,27 +328,17 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
     ]);
 
   const pickPhotos = async (source: "camera" | "library") => {
-    try {
-      if (source === "camera" && !(await ImagePicker.requestCameraPermissionsAsync()).granted) {
-        return showDialog("Camera access is off", "Allow it in your device settings.", [
-          { text: "Not now", style: "cancel" },
-          { text: "Open settings", onPress: () => void Linking.openSettings() },
-        ]);
-      }
-      const result =
-        source === "camera"
-          ? await ImagePicker.launchCameraAsync({ mediaTypes: "images" })
-          : await ImagePicker.launchImageLibraryAsync({
-              mediaTypes: "images",
-              allowsMultipleSelection: true,
-            });
-      if (!result.canceled) {
-        setPhotos((list) => [...list, ...result.assets.map(({ uri }) => ({ uri }))]);
-      }
-    } catch (error) {
-      showError(error);
-    }
+    const uris = await pick(source);
+    setPhotos((list) => [...list, ...uris.map((uri) => ({ uri }))]);
   };
+
+  // A note started from a photo keeps the keyboard down, so the photo stays in view.
+  const focusBody = isNew && !params.photo;
+  useEffect(() => {
+    if (!focusBody) return;
+    const timer = setTimeout(() => bodyRef.current?.focus(), 300); // after the page transition
+    return () => clearTimeout(timer);
+  }, [focusBody]);
 
   const addQuote = () =>
     // One empty box at a time.

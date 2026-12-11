@@ -5,13 +5,13 @@ import { ScrollView, StyleSheet, View } from "react-native";
 
 import { showDialog } from "@/components/Dialog";
 import { PickerSheet } from "@/components/PickerSheet";
-import { type SheetRef, openSheet } from "@/components/Sheet";
+import { Sheet, SheetRow, type SheetRef, openSheet } from "@/components/Sheet";
 import { Chip, EmptyState, Fab, Header, Screen, SettingsButton, useFabSpace } from "@/components/ui";
 import { useBooks } from "@/features/books/hooks/useBooks";
 import { NoteGrid } from "@/features/notes/components/NoteGrid";
 import { tagsOf } from "@/features/notes/filter-notes";
 import { useNotes } from "@/features/notes/hooks/useNotes";
-import { openNote } from "@/features/notes/open-note";
+import { CAPTURE_MODES, openNote } from "@/features/notes/open-note";
 import { buttonSize } from "@/theme/sizes";
 import { spacing } from "@/theme/spacing";
 
@@ -23,6 +23,7 @@ export default function NotesScreen() {
   const [oldestFirst, setOldestFirst] = useState(false);
   const bookSheet = useRef<SheetRef>(null);
   const tagSheet = useRef<SheetRef>(null);
+  const captureSheet = useRef<SheetRef>(null);
   const fabSpace = useFabSpace();
 
   const tags = tagsOf(notes);
@@ -87,7 +88,7 @@ export default function NotesScreen() {
         label="Add note"
         onPress={() =>
           books.length
-            ? openNote({})
+            ? openSheet(captureSheet)
             : showDialog("Add a book first", "Every note belongs to a book.", [
                 { text: "Not now", style: "cancel" },
                 { text: "Add a book", onPress: () => router.push("/books/add") },
@@ -95,6 +96,16 @@ export default function NotesScreen() {
         }
       />
 
+      <Sheet ref={captureSheet} title="New note">
+        {CAPTURE_MODES.map((m) => (
+          <SheetRow
+            key={m.mode}
+            icon={m.icon}
+            label={m.label}
+            onPress={() => captureSheet.current?.dismiss(() => openNote({ capture: m.mode }))}
+          />
+        ))}
+      </Sheet>
       <PickerSheet
         ref={bookSheet}
         title="Filter by book"

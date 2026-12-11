@@ -1,12 +1,14 @@
 import { router } from "expo-router";
 import { Plus } from "lucide-react-native";
-import { useRef } from "react";
+import * as ImagePicker from "expo-image-picker";
+import { useEffect, useRef } from "react";
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 
 import { type SheetRef, openSheet } from "@/components/Sheet";
 import { AppText, Button, Card, EmptyState, Header, Screen, SettingsButton, useTabBarSpace } from "@/components/ui";
 import type { Book } from "@/domain/entities/book";
 import type { NoteWithDetails } from "@/domain/entities/note";
+import { showError } from "@/features/books/book-ui";
 import { BookCover } from "@/features/books/components/BookCover";
 import { PageSheet } from "@/features/books/components/PageSheet";
 import { ProgressBar } from "@/features/books/components/ProgressBar";
@@ -14,12 +16,12 @@ import { useBooks } from "@/features/books/hooks/useBooks";
 import { openScanner } from "@/features/books/open-scanner";
 import { ago, pickDailyNotes } from "@/features/home/daily-notes";
 import { useNotes } from "@/features/notes/hooks/useNotes";
-import { openNote } from "@/features/notes/open-note";
+import { CAPTURE_MODES, openNote } from "@/features/notes/open-note";
 import { useNoteFontSize } from "@/features/settings/stores/settings.store";
 import { htmlToPlain, splitQuotes } from "@/shared/utils/note-text";
 import { plural } from "@/shared/utils/plural";
 import { pressed as pressFeedback } from "@/theme/motion";
-import { bookCoverWidth, noteCardPeek } from "@/theme/sizes";
+import { bookCoverWidth, buttonSize, noteCardPeek } from "@/theme/sizes";
 import { spacing } from "@/theme/spacing";
 import { noteText, quoteText, textStyles } from "@/theme/typography";
 import { useColors } from "@/theme/useColors";
@@ -45,6 +47,15 @@ function dailyNotes(notes: NoteWithDetails[]) {
 export default function HomeScreen() {
   const { books } = useBooks();
   const { notes } = useNotes();
+
+  // Android may close the app while the camera is open; the app restarts here, so recover the photo.
+  useEffect(() => {
+    ImagePicker.getPendingResultAsync()
+      .then((result) => {
+        if (result && !("code" in result) && !result.canceled) openNote({ photo: result.assets[0].uri });
+      })
+      .catch(showError);
+  }, []);
 
   // The newest note's date for each book.
   const lastNote = new Map<string, Date>();
@@ -173,7 +184,19 @@ function Hero({ book, lastNote, notePages }: { book: Book; lastNote?: Date; note
       >
         <ProgressBar book={book} notePages={notePages} right={lastNote && `last note ${ago(lastNote)}`} />
       </Pressable>
-      <Button icon={Plus} title="Add a thought" onPress={() => openNote({ bookId: book.id })} />
+      <View style={styles.capture}>
+        <Button icon={Plus} title="Add a thought" style={styles.flex} onPress={() => openNote({ bookId: book.id })} />
+        {CAPTURE_MODES.filter((m) => m.mode !== "text").map((m) => (
+          <Button
+            key={m.mode}
+            secondary
+            icon={m.icon}
+            label={m.label}
+            style={styles.captureMode}
+            onPress={() => openNote({ bookId: book.id, capture: m.mode })}
+          />
+        ))}
+      </View>
       <PageSheet ref={pageSheet} book={book} onDone={(then) => pageSheet.current?.dismiss(then)} />
     </Card>
   );
@@ -241,6 +264,8 @@ const styles = StyleSheet.create({
   shelfItem: { width: bookCoverWidth.md, gap: spacing.xs },
   hero: { marginHorizontal: spacing.base },
   heroRow: { flexDirection: "row", gap: spacing.base },
+  capture: { flexDirection: "row", gap: spacing.sm },
+  captureMode: { width: buttonSize.md, paddingHorizontal: 0 },
   card: { justifyContent: "space-between" },
   cardText: { gap: spacing.xs },
   mark: { ...textStyles.quoteMark, marginBottom: -spacing.md },
