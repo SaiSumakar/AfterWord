@@ -1,3 +1,5 @@
+import type { SearchFilters } from "../search-filters";
+
 export interface BookSearchResult {
   id: string;
   title: string;
@@ -13,10 +15,14 @@ export interface NoteSearchResult {
   id: string;
   bookId: string;
   bookTitle: string;
+  bookCoverUri: string | null;
   title: string | null;
   pageNumber: number | null;
-  /** Matched text; hits are wrapped in [[ and ]]. */
+  /** Matched text; hits are wrapped in [[ and ]]. While browsing, the start of the note, unmarked. */
   snippet: string;
+  hasImage: boolean;
+  hasQuote: boolean;
+  hasVoice: boolean;
 }
 
 export interface SearchResults {
@@ -35,8 +41,9 @@ export interface SearchRepository {
   /**
    * Search books (title, authors) and notes (title, content, reference text).
    * Summaries come back on their own, not among the notes.
+   * With an empty query and any filter set, lists everything the filters match.
    */
-  search(query: string): Promise<SearchResults>;
+  search(query: string, filters: SearchFilters): Promise<SearchResults>;
 
   /**
    * Build the search index if it has not been built since the last search migration.

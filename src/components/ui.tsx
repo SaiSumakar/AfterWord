@@ -253,6 +253,7 @@ export function Chip({
   color,
   icon: Icon,
   dropdown,
+  removable,
   grow,
   accessibilityHint,
 }: {
@@ -264,6 +265,8 @@ export function Chip({
   icon?: LucideIcon;
   /** Shows a chevron: the chip opens a list of choices. */
   dropdown?: boolean;
+  /** Shows an ✕: tapping the chip removes it. */
+  removable?: boolean;
   /** Takes a share of the free width in a row, sized by its label, instead of hugging it. */
   grow?: boolean;
 }) {
@@ -273,7 +276,9 @@ export function Chip({
     <Pressable
       accessibilityRole={onPress ? "button" : undefined}
       accessibilityState={{ selected }}
-      accessibilityHint={accessibilityHint ?? (dropdown ? "Opens a list of choices" : undefined)}
+      accessibilityHint={
+        accessibilityHint ?? (dropdown ? "Opens a list of choices" : removable ? "Removes this filter" : undefined)
+      }
       disabled={!onPress}
       hitSlop={6}
       onPress={onPress}
@@ -292,6 +297,7 @@ export function Chip({
         {label}
       </AppText>
       {dropdown && <ChevronDown size={iconSize.xs} color={tint} />}
+      {removable && <X size={iconSize.xs} color={tint} />}
     </Pressable>
   );
 }
@@ -320,12 +326,14 @@ export function SearchBar({
   placeholder,
   style,
   onSubmitEditing,
+  autoFocus,
 }: {
   value: string;
   onChangeText: (value: string) => void;
   placeholder: string;
   style?: StyleProp<ViewStyle>;
   onSubmitEditing?: () => void;
+  autoFocus?: boolean;
 }) {
   const colors = useColors();
   return (
@@ -338,6 +346,7 @@ export function SearchBar({
         accessibilityLabel={placeholder}
         returnKeyType="search"
         onSubmitEditing={onSubmitEditing}
+        autoFocus={autoFocus}
         style={styles.searchInput}
       />
       {value !== "" && (

@@ -2,15 +2,16 @@ import type {
   SearchRepository,
   SearchResults,
 } from "@/domain/repositories/search.repository";
+import { NO_FILTERS, type SearchFilters } from "@/domain/search-filters";
 
 export class SearchService {
   constructor(private readonly searchRepository: SearchRepository) {}
 
   /**
-   * Search books and notes by keyword.
+   * Search books and notes by keyword, narrowed by filters.
    */
-  search(query: string): Promise<SearchResults> {
-    return this.searchRepository.search(query);
+  search(query: string, filters: SearchFilters = NO_FILTERS): Promise<SearchResults> {
+    return this.searchRepository.search(query, filters);
   }
 
   /**

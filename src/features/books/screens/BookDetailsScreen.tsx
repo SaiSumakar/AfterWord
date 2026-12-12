@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { ArrowLeft, EllipsisVertical, Pencil, Plus, Trash2 } from "lucide-react-native";
+import { ArrowLeft, EllipsisVertical, Pencil, Plus, Search, Trash2 } from "lucide-react-native";
 import { useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -15,7 +15,6 @@ import {
   Header,
   IconButton,
   Screen,
-  SearchBar,
 } from "@/components/ui";
 import { BOOK_STATUSES } from "@/domain/entities/book";
 import { showError, STATUS_LABELS } from "@/features/books/book-ui";
@@ -26,7 +25,6 @@ import { finishBook } from "@/features/books/finish-book";
 import { ProgressBar } from "@/features/books/components/ProgressBar";
 import { useBooks } from "@/features/books/hooks/useBooks";
 import { haptics } from "@/features/settings/haptics";
-import { filterNotes, tagsOf } from "@/features/notes/filter-notes";
 import { NoteCard } from "@/features/notes/components/NoteCard";
 import { NoteGrid } from "@/features/notes/components/NoteGrid";
 import { useNotes } from "@/features/notes/hooks/useNotes";
@@ -41,8 +39,6 @@ export default function BookDetailsScreen() {
   const { books, updateBook, deleteBook } = useBooks();
   const { notes } = useNotes();
   const insets = useSafeAreaInsets();
-  const [query, setQuery] = useState("");
-  const [tagId, setTagId] = useState<string | null>(null);
   const statusSheet = useRef<SheetRef>(null);
   const pageSheet = useRef<SheetRef>(null);
   const menuSheet = useRef<SheetRef>(null);
@@ -56,7 +52,6 @@ export default function BookDetailsScreen() {
   // The summary is pinned above the notes, not listed among them.
   const summary = bookNotes.find((note) => note.kind === "summary");
   const notesOnly = bookNotes.filter((note) => note.kind !== "summary");
-  const visible = filterNotes(notesOnly, query, tagId);
   const bottom = insets.bottom + spacing.lg;
 
   const back = <IconButton icon={ArrowLeft} label="Back" onPress={() => router.back()} />;
@@ -100,7 +95,18 @@ export default function BookDetailsScreen() {
     <Screen>
       <Header
         left={back}
-        right={<IconButton icon={EllipsisVertical} label="Book options" onPress={() => openSheet(menuSheet)} />}
+        right={
+          <View style={styles.row}>
+            {bookNotes.length > 0 && (
+              <IconButton
+                icon={Search}
+                label="Search in this book"
+                onPress={() => router.push({ pathname: "/books/search", params: { bookId: id } })}
+              />
+            )}
+            <IconButton icon={EllipsisVertical} label="Book options" onPress={() => openSheet(menuSheet)} />
+          </View>
+        }
       />
       <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={[styles.content, { paddingBottom: bottom + buttonSize.fab + spacing.base }]}>
         <View style={styles.hero}>
@@ -141,22 +147,7 @@ export default function BookDetailsScreen() {
         )}
 
         {notesOnly.length > 0 ? (
-          <>
-            <SearchBar value={query} onChangeText={setQuery} placeholder="Search in this book" />
-            <View style={styles.chips}>
-              {tagsOf(notesOnly).map((tag) => (
-                <Chip
-                  key={tag.id}
-                  label={tag.name}
-                  color={tag.color}
-                  selected={tagId === tag.id}
-                  onPress={() => setTagId(tagId === tag.id ? null : tag.id)}
-                />
-              ))}
-            </View>
-            <NoteGrid notes={visible} />
-            {visible.length === 0 && <EmptyState title="No matching notes" />}
-          </>
+          <NoteGrid notes={notesOnly} />
         ) : (
           <EmptyState logo title="No thoughts yet" message="Tap + to write your first note on this book." />
         )}
@@ -214,5 +205,4 @@ const styles = StyleSheet.create({
   info: { flex: 1, gap: spacing.sm },
   row: { flexDirection: "row" },
   section: { gap: spacing.sm, marginHorizontal: spacing.base },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, paddingHorizontal: spacing.base },
 });

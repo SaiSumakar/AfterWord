@@ -164,6 +164,7 @@ export default function RootLayout() {
         <Stack.Screen name="books/add" />
         <Stack.Screen name="books/[id]" />
         <Stack.Screen name="books/scan" />
+        <Stack.Screen name="books/search" />
         <Stack.Screen name="notes/create" />
         <Stack.Screen name="notes/[id]" />
         <Stack.Screen name="settings" />

@@ -16,6 +16,8 @@ export const lightColors = {
   primaryLight: "#E8EEE7",
   // Accent for text on tinted backgrounds, where `primary` is too light to read.
   primaryText: "#536A55",
+  // Behind matched words in search results, like a highlighter pen on a page.
+  highlight: "#D9E5D5",
 
   // Borders
   border: "#E8E6DF",
@@ -66,6 +68,7 @@ export const darkColors = {
   primaryHover: "#A6B9A6",
   primaryLight: "#303B31",
   primaryText: "#91A992",
+  highlight: "#3D4E3E",
 
   // Borders
   border: "#363831",
