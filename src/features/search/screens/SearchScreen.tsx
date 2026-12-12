@@ -1,5 +1,5 @@
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { BookOpen, History, Image as ImageIcon, Mic, Quote, SlidersHorizontal } from "lucide-react-native";
+import { History, Image as ImageIcon, Mic, Quote, SlidersHorizontal } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -10,7 +10,6 @@ import {
   BackButton,
   Button,
   Card,
-  Chip,
   EmptyState,
   Header,
   Screen,
@@ -25,9 +24,10 @@ import { showError } from "@/features/books/book-ui";
 import { BookCover } from "@/features/books/components/BookCover";
 import { useBooks } from "@/features/books/hooks/useBooks";
 import { openNote } from "@/features/notes/open-note";
-import { FilterSheet } from "@/features/search/components/FilterSheet";
+import { FilterChips, FilterSheet } from "@/features/search/components/FilterSheet";
 import { useSettingsStore } from "@/features/settings/stores/settings.store";
 import { useTags } from "@/features/tags/hooks/useTags";
+import { pageLabel } from "@/shared/utils/note-text";
 import { pressed as pressFeedback } from "@/theme/motion";
 import { radius } from "@/theme/radius";
 import { bookCoverWidth, buttonSize, iconSize, inputSize } from "@/theme/sizes";
@@ -36,8 +36,6 @@ import { useColors } from "@/theme/useColors";
 
 /** How long typing must pause before searching, so results do not flicker. */
 const DEBOUNCE_MS = 250;
-
-const SHOW_CHIP = { books: "Books only", notes: "Notes only", summaries: "Summaries" } as const;
 
 const unmark = (text: string) => text.replace(/\[\[|\]\]/g, "");
 
@@ -77,8 +75,8 @@ function SectionHead({ title, count }: { title: string; count: number }) {
 
 function NoteResult({ note, showBook, onPress }: { note: NoteSearchResult & { summary?: boolean }; showBook: boolean; onPress: () => void }) {
   const colors = useColors();
-  const detail = note.summary ? null : note.pageNumber ? `p. ${note.pageNumber}` : null;
-  const meta = showBook || note.summary || detail;
+  const page = note.summary ? null : note.pageNumber;
+  const meta = showBook || note.summary || page;
   const cues = note.hasQuote || note.hasImage || note.hasVoice;
   return (
     <Card
@@ -87,7 +85,7 @@ function NoteResult({ note, showBook, onPress }: { note: NoteSearchResult & { su
         note.summary && "Summary",
         unmark(note.snippet) || note.title,
         showBook && note.bookTitle,
-        detail,
+        page && `page ${page}`,
       ]
         .filter(Boolean)
         .join(", ")}
@@ -114,12 +112,20 @@ function NoteResult({ note, showBook, onPress }: { note: NoteSearchResult & { su
       {meta && (
         <View style={styles.meta}>
           {showBook && <BookCover title={note.bookTitle} cover={note.bookCoverUri} width={bookCoverWidth["2xs"]} />}
-          <AppText variant="caption" muted numberOfLines={1} style={styles.shrink}>
-            {[showBook && note.bookTitle, detail].filter(Boolean).join(" · ")}
-          </AppText>
+          {showBook && (
+            <AppText variant="caption" muted numberOfLines={1} style={styles.shrink}>
+              {note.bookTitle}
+            </AppText>
+          )}
           {note.summary && (
             <AppText variant="caption" style={{ color: colors.primaryText }}>
-              {showBook ? "· Summary" : "Summary"}
+              Summary
+            </AppText>
+          )}
+          <View style={styles.flex} />
+          {page && (
+            <AppText variant="caption" muted style={styles.count}>
+              {pageLabel(page)}
             </AppText>
           )}
         </View>
@@ -312,40 +318,7 @@ export default function SearchScreen() {
         </Pressable>
       </View>
 
-      {count > 0 && (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          style={styles.chipsScroll}
-          contentContainerStyle={styles.chips}
-        >
-          {filters.show !== "all" && (
-            <Chip selected removable label={SHOW_CHIP[filters.show]} onPress={() => setFilters({ ...filters, show: "all" })} />
-          )}
-          {filterBook && (
-            <Chip selected removable icon={BookOpen} label={filterBook.title} onPress={() => setFilters({ ...filters, bookId: null })} />
-          )}
-          {tags
-            .filter((tag) => filters.tagIds.includes(tag.id))
-            .map((tag) => (
-              <Chip
-                key={tag.id}
-                selected
-                removable
-                color={tag.color}
-                label={tag.name}
-                onPress={() => setFilters({ ...filters, tagIds: filters.tagIds.filter((id) => id !== tag.id) })}
-              />
-            ))}
-          {filters.hasImage && (
-            <Chip selected removable icon={ImageIcon} label="Has a photo" onPress={() => setFilters({ ...filters, hasImage: false })} />
-          )}
-          {filters.hasQuote && (
-            <Chip selected removable icon={Quote} label="Has a quote" onPress={() => setFilters({ ...filters, hasQuote: false })} />
-          )}
-        </ScrollView>
-      )}
+      <FilterChips filters={filters} onChange={setFilters} books={books} tags={tags} />
 
       <ScrollView
         keyboardShouldPersistTaps="handled"
@@ -436,8 +409,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  chipsScroll: { flexGrow: 0, marginTop: spacing.md },
-  chips: { gap: spacing.sm, paddingHorizontal: spacing.base },
   content: { padding: spacing.base, gap: spacing.xl },
   section: { gap: spacing.sm },
   sectionHead: {

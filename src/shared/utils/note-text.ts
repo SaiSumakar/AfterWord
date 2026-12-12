@@ -32,3 +32,6 @@ export function joinQuotes(quotes: string[]): string {
 export function splitQuotes(referenceText: string | null): string[] {
   return referenceText ? referenceText.split(QUOTE_SEPARATOR) : [];
 }
+
+/** A page as shown on cards and in lists: "p98". */
+export const pageLabel = (page: number) => `p${page}`;

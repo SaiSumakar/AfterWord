@@ -1,11 +1,14 @@
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View, useWindowDimensions } from "react-native";
 
 import type { NoteWithDetails } from "@/domain/entities/note";
+import { balanceColumns } from "@/features/notes/masonry";
+import { useNoteFontSize } from "@/features/settings/stores/settings.store";
 import { spacing } from "@/theme/spacing";
+import { notePreviewStep } from "@/theme/typography";
 
-import { NoteCard } from "./NoteCard";
+import { NoteCard, estimateCardHeight } from "./NoteCard";
 
-/** Two-column masonry. Render inside a ScrollView. */
+/** Two-column masonry; each card goes to the shorter column. Render inside a ScrollView. */
 export function NoteGrid({
   notes,
   bookTitles,
@@ -13,20 +16,20 @@ export function NoteGrid({
   notes: NoteWithDetails[];
   bookTitles?: Map<string, string>;
 }) {
-  // shortcut: renders every card and alternates columns; move to FlashList masonry when lists get slow.
+  const { width } = useWindowDimensions();
+  const size = useNoteFontSize() - notePreviewStep;
+  const cardWidth = (width - spacing.base * 2 - spacing.md) / 2;
+  const columns = balanceColumns(notes, (note) =>
+    estimateCardHeight(note, cardWidth, size, bookTitles?.get(note.bookId)),
+  );
+  // shortcut: renders every card; move to FlashList masonry when lists get slow.
   return (
     <View style={styles.grid}>
-      {[0, 1].map((column) => (
-        <View key={column} style={styles.column}>
-          {notes
-            .filter((_, index) => index % 2 === column)
-            .map((note) => (
-              <NoteCard
-                key={note.id}
-                note={note}
-                bookTitle={bookTitles?.get(note.bookId)}
-              />
-            ))}
+      {columns.map((column, index) => (
+        <View key={index} style={styles.column}>
+          {column.map((note) => (
+            <NoteCard key={note.id} note={note} width={cardWidth} bookTitle={bookTitles?.get(note.bookId)} />
+          ))}
         </View>
       ))}
     </View>

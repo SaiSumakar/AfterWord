@@ -549,7 +549,7 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
             >
               {showPage && (
                 <View style={[styles.page, { backgroundColor: colors.primaryLight }]}>
-                  <Text style={[styles.pageLabel, { color: colors.primaryText }]}>p.</Text>
+                  <Text style={[styles.pageLabel, { color: colors.primaryText }]}>p</Text>
                   <TextInput
                     autoFocus={!page}
                     value={page}

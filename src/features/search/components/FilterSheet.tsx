@@ -1,6 +1,6 @@
-import { ChevronRight } from "lucide-react-native";
+import { BookOpen, ChevronRight, Image as ImageIcon, Quote } from "lucide-react-native";
 import { useRef, type Ref } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { PickerSheet } from "@/components/PickerSheet";
 import { Sheet, SheetRow, type SheetRef, openSheet } from "@/components/Sheet";
@@ -60,6 +60,7 @@ export function FilterSheet({
   typing,
   books,
   tags,
+  notesOnly,
 }: {
   ref: Ref<SheetRef>;
   filters: SearchFilters;
@@ -68,6 +69,8 @@ export function FilterSheet({
   typing: boolean;
   books: Book[];
   tags: Tag[];
+  /** For a list of notes with its own sort button: no Books choice and no Sort section. */
+  notesOnly?: boolean;
 }) {
   const sheet = useRef<SheetRef>(null);
   const bookPicker = useRef<SheetRef>(null);
@@ -92,7 +95,9 @@ export function FilterSheet({
             Show
           </AppText>
           <View style={styles.chips}>
-            {(Object.keys(SHOW_LABELS) as SearchShow[]).map((show) => (
+            {(Object.keys(SHOW_LABELS) as SearchShow[])
+              .filter((show) => !notesOnly || show !== "books")
+              .map((show) => (
               <Chip
                 key={show}
                 label={SHOW_LABELS[show]}
@@ -106,6 +111,7 @@ export function FilterSheet({
           </View>
         </View>
 
+        {!notesOnly && (
         <View style={styles.group}>
           <AppText variant="label" muted>
             Sort
@@ -118,6 +124,7 @@ export function FilterSheet({
               ))}
           </View>
         </View>
+        )}
 
         {filters.show !== "books" && (
           <View style={styles.rows}>
@@ -161,7 +168,54 @@ export function FilterSheet({
   );
 }
 
+const SHOW_CHIP = { books: "Books only", notes: "Notes only", summaries: "Summaries" } as const;
+
+/** One removable chip per filter that is on. Renders nothing when none are. */
+export function FilterChips({
+  filters,
+  onChange,
+  books,
+  tags,
+}: {
+  filters: SearchFilters;
+  onChange: (filters: SearchFilters) => void;
+  books: Book[];
+  tags: Tag[];
+}) {
+  if (!filterCount(filters)) return null;
+  const book = books.find((b) => b.id === filters.bookId);
+  const set = (patch: Partial<SearchFilters>) => onChange({ ...filters, ...patch });
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      style={styles.chipsScroll}
+      contentContainerStyle={styles.activeChips}
+    >
+      {filters.show !== "all" && <Chip selected removable label={SHOW_CHIP[filters.show]} onPress={() => set({ show: "all" })} />}
+      {book && <Chip selected removable icon={BookOpen} label={book.title} onPress={() => set({ bookId: null })} />}
+      {tags
+        .filter((tag) => filters.tagIds.includes(tag.id))
+        .map((tag) => (
+          <Chip
+            key={tag.id}
+            selected
+            removable
+            color={tag.color}
+            label={tag.name}
+            onPress={() => set({ tagIds: filters.tagIds.filter((id) => id !== tag.id) })}
+          />
+        ))}
+      {filters.hasImage && <Chip selected removable icon={ImageIcon} label="Has a photo" onPress={() => set({ hasImage: false })} />}
+      {filters.hasQuote && <Chip selected removable icon={Quote} label="Has a quote" onPress={() => set({ hasQuote: false })} />}
+    </ScrollView>
+  );
+}
+
 const styles = StyleSheet.create({
+  chipsScroll: { flexGrow: 0, marginTop: spacing.md },
+  activeChips: { gap: spacing.sm, paddingHorizontal: spacing.base },
   flex: { flex: 1 },
   group: { gap: spacing.sm, marginBottom: spacing.md },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },

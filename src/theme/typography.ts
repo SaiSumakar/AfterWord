@@ -127,7 +127,7 @@ export const textStyles = {
     lineHeight: fontSize["2xl"] * lineHeight.tight,
   },
 
-  /** Short emphasised labels, such as "p." before a page number. */
+  /** Short emphasised labels, such as "p" before a page number. */
   label: {
     fontFamily: fontFamily.app.semibold,
     fontSize: fontSize.sm,

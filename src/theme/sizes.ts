@@ -97,7 +97,8 @@ export const swatchSize = 40;
 export const logoSize = 128;
 export const progressTrackHeight = 6;
 
-export const noteImageMaxHeight = 180;
+/** Tallest a note card's photo is drawn: short beside words, taller when the photo is the note. */
+export const notePhoto = { withText: 120, alone: 220 } as const;
 /** Shape of a photo whose own size is unknown, and of photos in the editor. */
 export const photoAspectRatio = 4 / 3;
 export const noteEditor = {

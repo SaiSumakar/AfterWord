@@ -17,7 +17,7 @@ import { ago, pickDailyNotes } from "@/features/home/daily-notes";
 import { useNotes } from "@/features/notes/hooks/useNotes";
 import { CAPTURE_MODES, openNote } from "@/features/notes/open-note";
 import { useNoteFontSize } from "@/features/settings/stores/settings.store";
-import { htmlToPlain, splitQuotes } from "@/shared/utils/note-text";
+import { htmlToPlain, pageLabel, splitQuotes } from "@/shared/utils/note-text";
 import { plural } from "@/shared/utils/plural";
 import { pressed as pressFeedback } from "@/theme/motion";
 import { radius } from "@/theme/radius";
@@ -259,8 +259,13 @@ function NoteCards({ picks, books }: { picks: ReturnType<typeof dailyNotes>; boo
             <View style={styles.cardFooter}>
               {book && <BookCover title="" cover={book.coverImageUri} width={bookCoverWidth["2xs"]} />}
               <AppText variant="caption" muted numberOfLines={1} style={styles.flex}>
-                {[book?.title, note.pageNumber && `p. ${note.pageNumber}`].filter(Boolean).join(" · ")}
+                {book?.title}
               </AppText>
+              {note.pageNumber && (
+                <AppText variant="caption" muted>
+                  {pageLabel(note.pageNumber)}
+                </AppText>
+              )}
               <AppText variant="caption" muted>
                 {ago(note.createdAt)}
               </AppText>

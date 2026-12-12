@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { ArrowLeft, EllipsisVertical, Pencil, Plus, Search, Trash2 } from "lucide-react-native";
 import { useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { showDialog } from "@/components/Dialog";
@@ -39,6 +39,7 @@ export default function BookDetailsScreen() {
   const { books, updateBook, deleteBook } = useBooks();
   const { notes } = useNotes();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const statusSheet = useRef<SheetRef>(null);
   const pageSheet = useRef<SheetRef>(null);
   const menuSheet = useRef<SheetRef>(null);
@@ -131,7 +132,7 @@ export default function BookDetailsScreen() {
         {summary ? (
           <View style={styles.section}>
             <AppText variant="cardTitle">Your summary</AppText>
-            <NoteCard note={summary} />
+            <NoteCard note={summary} width={width - spacing.base * 2} />
           </View>
         ) : (
           book.status === "FINISHED" && (
