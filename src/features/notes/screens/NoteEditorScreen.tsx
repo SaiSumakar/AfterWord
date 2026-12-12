@@ -666,7 +666,7 @@ const styles = StyleSheet.create({
   hidden: { opacity: 0 },
   pressed: pressFeedback.dim,
   content: { padding: spacing.lg, gap: spacing.md },
-  photo: { width: "100%", aspectRatio: photoAspectRatio, borderRadius: radius.md },
+  photo: { width: "100%", aspectRatio: photoAspectRatio, borderRadius: radius.sm },
   removePhoto: {
     position: "absolute",
     top: spacing.sm,

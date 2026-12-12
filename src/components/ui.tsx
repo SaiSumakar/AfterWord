@@ -435,7 +435,7 @@ const styles = StyleSheet.create({
     right: spacing.lg,
     width: buttonSize.fab,
     height: buttonSize.fab,
-    borderRadius: radius.xl,
+    borderRadius: card.radius,
     alignItems: "center",
     justifyContent: "center",
   },

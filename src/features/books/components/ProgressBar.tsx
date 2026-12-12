@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { AppText } from "@/components/ui";
@@ -19,7 +20,7 @@ export function ProgressBar({
 }: {
   book: Book;
   compact?: boolean;
-  right?: string;
+  right?: ReactNode;
   notePages?: (number | null)[];
 }) {
   const colors = useColors();
@@ -67,10 +68,12 @@ export function ProgressBar({
                 ? `Page ${currentPage} of ${totalPages}`
                 : `Page ${currentPage}`}
           </AppText>
-          {!!right && (
+          {typeof right === "string" ? (
             <AppText variant="bodySmall" muted numberOfLines={1} style={styles.right}>
               {right}
             </AppText>
+          ) : (
+            right
           )}
         </View>
       )}

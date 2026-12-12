@@ -14,16 +14,16 @@ import { ProgressBar } from "@/features/books/components/ProgressBar";
 import { useBooks } from "@/features/books/hooks/useBooks";
 import { openScanner } from "@/features/books/open-scanner";
 import { ago, pickDailyNotes } from "@/features/home/daily-notes";
+import { BookItem } from "@/features/library/components/BookItem";
 import { useNotes } from "@/features/notes/hooks/useNotes";
 import { CAPTURE_MODES, openNote } from "@/features/notes/open-note";
 import { useNoteFontSize } from "@/features/settings/stores/settings.store";
 import { htmlToPlain, pageLabel, splitQuotes } from "@/shared/utils/note-text";
 import { plural } from "@/shared/utils/plural";
 import { pressed as pressFeedback } from "@/theme/motion";
-import { radius } from "@/theme/radius";
 import { bookCoverWidth, buttonSize, iconSize, inputSize, noteCardPeek } from "@/theme/sizes";
 import { spacing } from "@/theme/spacing";
-import { noteText, quoteText, textStyles } from "@/theme/typography";
+import { fontFamily, noteText, quoteText } from "@/theme/typography";
 import { useColors } from "@/theme/useColors";
 
 const openBook = (id: string) => router.push({ pathname: "/books/[id]", params: { id } });
@@ -47,6 +47,7 @@ function dailyNotes(notes: NoteWithDetails[]) {
 export default function HomeScreen() {
   const { books } = useBooks();
   const { notes } = useNotes();
+  const colors = useColors();
 
   // Android may close the app while the camera is open; the app restarts here, so recover the photo.
   useEffect(() => {
@@ -92,21 +93,29 @@ export default function HomeScreen() {
           />
         )}
 
-        {others.length > 0 && (
-          <Section title="Also reading">
-            <Shelf books={others} progress />
-          </Section>
-        )}
-
         {daily.length > 0 && (
           <Section title="From your notes">
             <NoteCards picks={daily} books={books} />
           </Section>
         )}
 
+        {others.length > 0 && (
+          <Section title="Also reading">
+            <View style={styles.rows}>
+              {others.map((book) => (
+                <ReadingRow key={book.id} book={book} />
+              ))}
+            </View>
+          </Section>
+        )}
+
         {!hero && waiting.length > 0 && (
           <Section title="Up next">
-            <Shelf books={waiting} />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.shelf}>
+              {waiting.map((book) => (
+                <BookItem key={book.id} book={book} width={bookCoverWidth.lg} />
+              ))}
+            </ScrollView>
           </Section>
         )}
         {!hero && !waiting.length && books.length > 0 && (
@@ -116,7 +125,7 @@ export default function HomeScreen() {
         )}
 
         {books.length > 0 && (
-          <AppText variant="caption" muted style={styles.summary}>
+          <AppText variant="caption" style={[styles.summary, { color: colors.textTertiary }]}>
             {[plural(books.length, "book"), `${finished} finished`, plural(notes.length, "note")].join(" · ")}
           </AppText>
         )}
@@ -125,10 +134,11 @@ export default function HomeScreen() {
   );
 }
 
+/** A quiet heading like the Library shelves, so the page reads as one system. */
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <View style={styles.section}>
-      <AppText variant="cardTitle" style={styles.inset}>
+      <AppText variant="label" muted style={styles.inset}>
         {title}
       </AppText>
       {children}
@@ -136,53 +146,72 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function Shelf({ books, progress }: { books: Book[]; progress?: boolean }) {
+/** Another book in progress: small cover, title, and where you are in it. */
+function ReadingRow({ book }: { book: Book }) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.shelf}>
-      {books.map((book) => (
-        <Pressable
-          key={book.id}
-          accessibilityRole="button"
-          accessibilityLabel={book.title}
-          onPress={() => openBook(book.id)}
-          style={({ pressed }) => [styles.shelfItem, pressed && pressFeedback.shrink]}
-        >
-          <BookCover title={book.title} cover={book.coverImageUri} width="100%" />
-          {progress ? (
-            <ProgressBar book={book} compact />
-          ) : (
-            <AppText variant="caption" muted numberOfLines={1}>
-              {book.title}
-            </AppText>
-          )}
-        </Pressable>
-      ))}
-    </ScrollView>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={book.title}
+      onPress={() => openBook(book.id)}
+      style={({ pressed }) => [styles.readingRow, pressed && styles.pressed]}
+    >
+      <BookCover title={book.title} cover={book.coverImageUri} width={bookCoverWidth.xs} />
+      <View style={styles.readingText}>
+        <AppText variant="bodySmall" numberOfLines={1} style={styles.readingTitle}>
+          {book.title}
+        </AppText>
+        <ProgressBar book={book} />
+      </View>
+    </Pressable>
   );
 }
 
+/** The book you're reading: the cover and title open it, the progress row updates the page, the bar below captures a thought. */
 function Hero({ book, lastNote, notePages }: { book: Book; lastNote?: Date; notePages: (number | null)[] }) {
+  const colors = useColors();
   const pageSheet = useRef<SheetRef>(null);
   return (
     <Card style={styles.hero}>
-      <Pressable accessibilityRole="button" accessibilityLabel={book.title} onPress={() => openBook(book.id)} style={({ pressed }) => [styles.heroRow, pressed && styles.pressed]}>
-        <BookCover title={book.title} cover={book.coverImageUri} width={bookCoverWidth.lg} />
-        <View style={styles.flex}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${book.title}, ${book.authors.join(", ")}`}
+        accessibilityHint="Opens the book"
+        onPress={() => openBook(book.id)}
+        style={({ pressed }) => [styles.heroRow, pressed && styles.pressed]}
+      >
+        <BookCover title={book.title} cover={book.coverImageUri} width={bookCoverWidth.xl} />
+        <View style={styles.heroText}>
           <AppText variant="sectionTitle" numberOfLines={3}>
             {book.title}
           </AppText>
-          <AppText muted numberOfLines={1}>
+          <AppText variant="bodySmall" muted numberOfLines={1}>
             {book.authors.join(", ")}
           </AppText>
+          <View style={styles.flex} />
+          {lastNote && (
+            <AppText variant="caption" muted>
+              Last note {ago(lastNote)}
+            </AppText>
+          )}
         </View>
       </Pressable>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Update current page"
+        // Taller to the finger than it looks: 44 pt with the slop.
+        hitSlop={spacing.sm}
         onPress={() => openSheet(pageSheet)}
         style={({ pressed }) => pressed && styles.pressed}
       >
-        <ProgressBar book={book} notePages={notePages} right={lastNote && `last note ${ago(lastNote)}`} />
+        <ProgressBar
+          book={book}
+          notePages={notePages}
+          right={
+            <AppText variant="label" style={{ color: colors.primaryText }}>
+              Update page
+            </AppText>
+          }
+        />
       </Pressable>
       <Composer bookId={book.id} />
       <PageSheet ref={pageSheet} book={book} onDone={(then) => pageSheet.current?.dismiss(then)} />
@@ -202,7 +231,7 @@ function Composer({ bookId }: { bookId: string }) {
         onPress={() => openNote({ bookId })}
         style={({ pressed }) => [styles.composerText, pressed && styles.pressed]}
       >
-        <text.icon size={iconSize.md} color={colors.textSecondary} />
+        <text.icon size={iconSize.md} color={colors.primary} />
         <AppText muted>Add a thought…</AppText>
       </Pressable>
       {others.map((m) => (
@@ -220,6 +249,7 @@ function Composer({ bookId }: { bookId: string }) {
   );
 }
 
+/** Today's notes: a quote in the serif with a hanging mark, as on the Notes grid, one size up. */
 function NoteCards({ picks, books }: { picks: ReturnType<typeof dailyNotes>; books: Book[] }) {
   const colors = useColors();
   const size = useNoteFontSize();
@@ -243,31 +273,23 @@ function NoteCards({ picks, books }: { picks: ReturnType<typeof dailyNotes>; boo
             onPress={() => openNote({ id: note.id })}
             style={[styles.card, { width }]}
           >
-            <View style={styles.cardText}>
-              {quote && (
-                <AppText style={[styles.mark, { color: colors.primary }]} accessible={false}>
-                  {"“"}
-                </AppText>
-              )}
-              <AppText
-                numberOfLines={5}
-                style={quote ? quoteText(size) : noteText(size)}
-              >
+            {quote ? (
+              <AppText numberOfLines={6} style={quoteText(size)}>
+                <AppText style={[quoteText(size), { color: colors.primary }]}>“</AppText>
                 {text}
               </AppText>
-            </View>
+            ) : (
+              <AppText numberOfLines={6} style={noteText(size)}>
+                {text}
+              </AppText>
+            )}
             <View style={styles.cardFooter}>
               {book && <BookCover title="" cover={book.coverImageUri} width={bookCoverWidth["2xs"]} />}
               <AppText variant="caption" muted numberOfLines={1} style={styles.flex}>
                 {book?.title}
               </AppText>
-              {note.pageNumber && (
-                <AppText variant="caption" muted>
-                  {pageLabel(note.pageNumber)}
-                </AppText>
-              )}
-              <AppText variant="caption" muted>
-                {ago(note.createdAt)}
+              <AppText variant="caption" muted style={styles.tabular}>
+                {[note.pageNumber && pageLabel(note.pageNumber), ago(note.createdAt)].filter(Boolean).join(" · ")}
               </AppText>
             </View>
           </Card>
@@ -280,19 +302,22 @@ function NoteCards({ picks, books }: { picks: ReturnType<typeof dailyNotes>; boo
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   pressed: pressFeedback.dim,
-  content: { gap: spacing.xl, paddingTop: spacing.sm },
+  tabular: { fontVariant: ["tabular-nums"] },
+  content: { gap: spacing["2xl"], paddingTop: spacing.sm },
   inset: { marginHorizontal: spacing.base },
   section: { gap: spacing.md },
-  shelf: { gap: spacing.md, paddingHorizontal: spacing.base },
-  shelfItem: { width: bookCoverWidth.md, gap: spacing.xs },
-  hero: { marginHorizontal: spacing.base },
-  heroRow: { flexDirection: "row", gap: spacing.base },
-  composer: { flexDirection: "row", alignItems: "center", height: inputSize.md, borderRadius: radius.full, paddingRight: spacing.xs },
-  composerText: { flex: 1, flexDirection: "row", alignItems: "center", gap: spacing.sm, alignSelf: "stretch", paddingLeft: spacing.base },
+  shelf: { gap: spacing.md, paddingHorizontal: spacing.base, alignItems: "stretch" },
+  hero: { marginHorizontal: spacing.base, gap: spacing.lg },
+  heroRow: { flexDirection: "row", gap: spacing.lg },
+  heroText: { flex: 1, gap: spacing.xs, paddingVertical: spacing.xxs },
+  composer: { flexDirection: "row", alignItems: "center", height: inputSize.lg, borderRadius: inputSize.lg / 2, paddingRight: spacing.xs },
+  composerText: { flex: 1, flexDirection: "row", alignItems: "center", gap: spacing.md, alignSelf: "stretch", paddingLeft: spacing.lg },
   composerIcon: { width: buttonSize.md, height: buttonSize.md, alignItems: "center", justifyContent: "center" },
-  card: { justifyContent: "space-between" },
-  cardText: { gap: spacing.xs },
-  mark: { ...textStyles.quoteMark, marginBottom: -spacing.md },
+  rows: { gap: spacing.base, marginHorizontal: spacing.base },
+  readingRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: buttonSize.md },
+  readingText: { flex: 1, gap: spacing.xs },
+  readingTitle: { fontFamily: fontFamily.app.semibold },
+  card: { justifyContent: "space-between", gap: spacing.lg },
   cardFooter: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  summary: { textAlign: "center", marginTop: spacing.base },
+  summary: { textAlign: "center", marginTop: spacing.sm },
 });

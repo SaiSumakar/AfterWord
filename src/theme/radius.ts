@@ -1,3 +1,8 @@
+/**
+ * Corner roles, so the same kind of thing is rounded the same everywhere:
+ * sm photos and covers · md fields inside a card · lg cards and the add button (`card.radius`)
+ * · 2xl sheets and dialogs · full pills (buttons, chips, search, progress).
+ */
 export const radius = {
   none: 0,
   xs: 4,
