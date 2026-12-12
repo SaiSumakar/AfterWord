@@ -9,6 +9,7 @@ import {
 import type { BookRepository } from "@/domain/repositories/book.repository";
 import type { NoteRepository } from "@/domain/repositories/note.repository";
 import type { NoteImageRepository } from "@/domain/repositories/note-image.repository";
+import type { NoteAudioRepository } from "@/domain/repositories/note-audio.repository";
 import type { DeleteImagesResult } from "@/infrastructure/storage/image-storage.types";
 import {
   ValidationError,
@@ -33,6 +34,8 @@ export class BookService {
     private readonly noteRepository: NoteRepository,
     private readonly noteImageRepository: NoteImageRepository,
     private readonly imageStorage: ImageStorage,
+    private readonly noteAudioRepository: NoteAudioRepository,
+    private readonly audioStorage: { deleteAudioFiles(fileNames: string[]): Promise<void> },
   ) {}
 
   // ========================================
@@ -513,6 +516,10 @@ export class BookService {
             "retrieve book note images",
           );
     const fileNames = images.map(({ fileName }) => fileName);
+    const audio = await this.executeRepository(
+      () => this.noteAudioRepository.findByNoteIds(notes.map(({ id: noteId }) => noteId)),
+      "retrieve book note audio",
+    );
 
     // Delete book
     await this.executeRepository(
@@ -521,6 +528,7 @@ export class BookService {
     );
 
     await this.discardCover(book.coverImageUri);
+    await this.audioStorage.deleteAudioFiles(audio.map(({ fileName }) => fileName));
 
     if (fileNames.length === 0) return;
 

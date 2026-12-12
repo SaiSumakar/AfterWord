@@ -8,11 +8,13 @@ import {
   type UpdateNoteDTO,
   type UpdateNoteWithImagesDTO,
 } from "@/domain/entities/note";
+import type { NewAudioClip, NoteAudio } from "@/domain/entities/note_audio";
 import type { NoteImage } from "@/domain/entities/note_image";
 import type { Tag } from "@/domain/entities/tag";
 
 import type { BookRepository } from "@/domain/repositories/book.repository";
 import type { NoteRepository } from "@/domain/repositories/note.repository";
+import type { NoteAudioRepository } from "@/domain/repositories/note-audio.repository";
 import type { NoteImageRepository } from "@/domain/repositories/note-image.repository";
 import type { NoteTagRepository } from "@/domain/repositories/note-tag.repository";
 import type { TagRepository } from "@/domain/repositories/tag.repository";
@@ -45,6 +47,15 @@ export interface ImageStorage {
   deleteImage(fileName: string): Promise<boolean>;
 }
 
+/** Permanent local storage for voice clips. */
+export interface AudioStorage {
+  saveAudio(sourceUri: string): Promise<{ fileName: string; fileSize: number; mimeType: string }>;
+  getAudioUri(fileName: string): string;
+  deleteAudioFiles(fileNames: string[]): Promise<void>;
+  /** Deletes the recorder's temporary file once its clip is stored. Never throws. */
+  discardRecording(uri: string): void;
+}
+
 // ==========================================
 // Note Service
 // ==========================================
@@ -57,6 +68,8 @@ export class NoteService {
     private readonly imageStorage: ImageStorage,
     private readonly noteTagRepository: NoteTagRepository,
     private readonly tagRepository: TagRepository,
+    private readonly noteAudioRepository: NoteAudioRepository,
+    private readonly audioStorage: AudioStorage,
   ) {}
 
   // ========================================
@@ -67,6 +80,7 @@ export class NoteService {
     note: Note,
     images: NoteImage[],
     tags: Tag[],
+    audio: NoteAudio[] = [],
   ): NoteWithDetails {
     return {
       ...note,
@@ -74,12 +88,49 @@ export class NoteService {
         ...image,
         uri: this.imageStorage.getImageUri(image.fileName),
       })),
+      audio: audio.map((clip) => ({ ...clip, uri: this.audioStorage.getAudioUri(clip.fileName) })),
       tags,
     };
   }
 
+  /** Stores clips and their rows. Undoes its own work if any clip fails; returns what it stored. */
+  private async attachAudio(noteId: string, clips: NewAudioClip[], firstPosition: number) {
+    const saved: { fileName: string; rowId?: string }[] = [];
+    try {
+      for (const [index, clip] of clips.entries()) {
+        if (!Number.isFinite(clip.durationMs) || clip.durationMs < 0) {
+          throw new ValidationError("Invalid recording length.");
+        }
+        const file = await this.executeOperation(() => this.audioStorage.saveAudio(clip.uri), "save recording");
+        const entry: { fileName: string; rowId?: string } = { fileName: file.fileName };
+        saved.push(entry);
+        const row = await this.executeOperation(
+          () =>
+            this.noteAudioRepository.create({
+              noteId,
+              ...file,
+              durationMs: Math.round(clip.durationMs),
+              position: firstPosition + index,
+            }),
+          "create note recording",
+        );
+        entry.rowId = row.id;
+      }
+    } catch (error) {
+      await this.detachAudio(saved);
+      throw error;
+    }
+    return saved;
+  }
+
+  /** Removes clips `attachAudio` stored. Never throws. */
+  private async detachAudio(saved: { fileName: string; rowId?: string }[]): Promise<void> {
+    await Promise.allSettled(saved.flatMap(({ rowId }) => (rowId ? [this.noteAudioRepository.delete(rowId)] : [])));
+    await this.audioStorage.deleteAudioFiles(saved.map(({ fileName }) => fileName));
+  }
+
   private async getNoteWithDetails(note: Note): Promise<NoteWithDetails> {
-    const [images, tagAssociations] = await Promise.all([
+    const [images, tagAssociations, audio] = await Promise.all([
       this.executeOperation(
         () => this.noteImageRepository.findByNoteId(note.id),
         "retrieve note images",
@@ -88,12 +139,17 @@ export class NoteService {
         () => this.noteTagRepository.findTagsByNoteIds([note.id]),
         "retrieve note tags",
       ),
+      this.executeOperation(
+        () => this.noteAudioRepository.findByNoteId(note.id),
+        "retrieve note recordings",
+      ),
     ]);
 
     return this.toNoteWithDetails(
       note,
       images,
       tagAssociations.map(({ tag }) => tag),
+      audio,
     );
   }
 
@@ -105,7 +161,7 @@ export class NoteService {
     }
 
     const noteIds = notes.map(({ id }) => id);
-    const [images, tagAssociations] = await Promise.all([
+    const [images, tagAssociations, audio] = await Promise.all([
       this.executeOperation(
         () => this.noteImageRepository.findByNoteIds(noteIds),
         "retrieve note images",
@@ -114,7 +170,15 @@ export class NoteService {
         () => this.noteTagRepository.findTagsByNoteIds(noteIds),
         "retrieve note tags",
       ),
+      this.executeOperation(
+        () => this.noteAudioRepository.findByNoteIds(noteIds),
+        "retrieve note recordings",
+      ),
     ]);
+    const audioByNoteId = new Map<string, NoteAudio[]>();
+    for (const clip of audio) {
+      audioByNoteId.set(clip.noteId, [...(audioByNoteId.get(clip.noteId) ?? []), clip]);
+    }
     const imagesByNoteId = new Map<string, NoteImage[]>();
     const tagsByNoteId = new Map<string, Tag[]>();
 
@@ -141,6 +205,7 @@ export class NoteService {
         note,
         imagesByNoteId.get(note.id) ?? [],
         tagsByNoteId.get(note.id) ?? [],
+        audioByNoteId.get(note.id) ?? [],
       ),
     );
   }
@@ -297,6 +362,7 @@ export class NoteService {
 
   /**
    * Ensure the note has at least one meaningful field.
+   * `imageCount` counts every attachment: photos and recordings.
    */
   private validateNoteContent(
     title: string | null,
@@ -310,7 +376,7 @@ export class NoteService {
 
     if (!hasTitle && !hasContent && !hasReference && imageCount === 0) {
       throw new ValidationError(
-        "A note must contain a title, content, reference text, or a photo.",
+        "A note must contain a title, content, reference text, a photo or a recording.",
       );
     }
   }
@@ -562,7 +628,8 @@ export class NoteService {
       throw new ValidationError("Invalid note with images data.");
     }
 
-    const note = await this.createNoteRecord(data.note, data.imageUris.length);
+    const audio = data.audio ?? [];
+    const note = await this.createNoteRecord(data.note, data.imageUris.length + audio.length);
     const savedImages: SavedImage[] = [];
 
     try {
@@ -587,8 +654,12 @@ export class NoteService {
           "create note image",
         );
       }
+      await this.attachAudio(note.id, audio, 0);
 
-      return await this.getNoteWithDetails(note);
+      const saved = await this.getNoteWithDetails(note);
+      // Only once everything is stored: a failed save keeps the recordings for a retry.
+      audio.forEach(({ uri }) => this.audioStorage.discardRecording(uri));
+      return saved;
     } catch (error) {
       await Promise.allSettled([
         ...savedImages.map(({ fileName }) =>
@@ -728,7 +799,13 @@ export class NoteService {
             () => this.noteImageRepository.findByNoteId(id),
             "retrieve note images",
           )
-        ).length,
+        ).length +
+          (
+            await this.executeOperation(
+              () => this.noteAudioRepository.findByNoteId(id),
+              "retrieve note recordings",
+            )
+          ).length,
     );
 
     // Check parent book's page limit
@@ -829,10 +906,22 @@ export class NoteService {
       throw new ValidationError("Invalid note with images update data.");
     }
 
+    const currentAudio = await this.executeOperation(
+      () => this.noteAudioRepository.findByNoteId(data.note?.id?.trim() ?? ""),
+      "retrieve note recordings",
+    );
+    const retainedAudioIds = new Set(data.retainedAudioIds ?? currentAudio.map(({ id }) => id));
+    for (const id of retainedAudioIds) {
+      if (!currentAudio.some((clip) => clip.id === id)) {
+        throw new ValidationError(`Recording with ID "${id}" does not belong to this note.`);
+      }
+    }
+    const newAudio = data.audio ?? [];
+
     const { existingNote, updates, tagIds } =
       await this.prepareNoteUpdate(
         data.note,
-        data.retainedImageIds.length + data.imageUris.length,
+        data.retainedImageIds.length + data.imageUris.length + retainedAudioIds.size + newAudio.length,
       );
     const currentImages = await this.executeOperation(
       () => this.noteImageRepository.findByNoteId(existingNote.id),
@@ -850,6 +939,10 @@ export class NoteService {
       }
       retainedImageIds.add(normalizedId);
     }
+
+    // Clips first, so a failed photo below can undo them and leave the note as it was.
+    const nextAudioPosition = currentAudio.reduce((highest, clip) => Math.max(highest, clip.position), -1) + 1;
+    const addedAudio = await this.attachAudio(existingNote.id, newAudio, nextAudioPosition);
 
     const nextPosition =
       currentImages.reduce(
@@ -892,8 +985,16 @@ export class NoteService {
           await this.imageStorage.deleteImage(savedImage.fileName);
         }),
       );
+      await this.detachAudio(addedAudio);
       throw error;
     }
+
+    const removedAudio = currentAudio.filter(({ id }) => !retainedAudioIds.has(id));
+    for (const clip of removedAudio) {
+      await this.executeOperation(() => this.noteAudioRepository.delete(clip.id), "delete note recording");
+    }
+    await this.audioStorage.deleteAudioFiles(removedAudio.map(({ fileName }) => fileName));
+    newAudio.forEach(({ uri }) => this.audioStorage.discardRecording(uri));
 
     for (const image of currentImages) {
       if (retainedImageIds.has(image.id)) continue;
@@ -927,10 +1028,16 @@ export class NoteService {
       "retrieve note images",
     );
 
+    const audio = await this.executeOperation(
+      () => this.noteAudioRepository.findByNoteId(note.id),
+      "retrieve note recordings",
+    );
+
     await this.executeOperation(
       () => this.noteRepository.delete(note.id),
       "delete note",
     );
+    await this.audioStorage.deleteAudioFiles(audio.map(({ fileName }) => fileName));
 
     if (images.length === 0) return;
 

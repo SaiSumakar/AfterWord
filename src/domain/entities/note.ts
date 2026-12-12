@@ -1,3 +1,4 @@
+import type { NewAudioClip, NoteAudio } from "./note_audio";
 import type { NoteImage } from "./note_image";
 import type { Tag } from "./tag";
 
@@ -34,9 +35,11 @@ export interface Note {
 }
 
 export type NoteImageWithUri = NoteImage & { uri: string };
+export type NoteAudioWithUri = NoteAudio & { uri: string };
 
 export interface NoteWithDetails extends Note {
   images: NoteImageWithUri[];
+  audio: NoteAudioWithUri[];
   tags: Tag[];
 }
 
@@ -56,6 +59,8 @@ export interface CreateNoteDTO {
 export interface CreateNoteWithImagesDTO {
   note: CreateNoteDTO;
   imageUris: string[];
+  /** Voice clips to attach, in order. */
+  audio?: NewAudioClip[];
 }
 
 export interface UpdateNoteDTO {
@@ -74,4 +79,8 @@ export interface UpdateNoteWithImagesDTO {
   note: UpdateNoteDTO;
   retainedImageIds: string[];
   imageUris: string[];
+  /** Stored clips to keep; left out, every clip is kept. */
+  retainedAudioIds?: string[];
+  /** New clips to attach. */
+  audio?: NewAudioClip[];
 }

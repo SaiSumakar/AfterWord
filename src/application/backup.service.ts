@@ -21,14 +21,25 @@ interface BackupImageStorage {
   deleteImages(fileNames: string[]): Promise<unknown>;
 }
 
+interface BackupAudioStorage {
+  getAudioUri(fileName: string): string;
+  audioExists(fileName: string): Promise<boolean>;
+  importAudio(sourceUri: string, fileName: string): Promise<boolean>;
+  deleteAudioFiles(fileNames: string[]): Promise<void>;
+}
+
 export interface ExportResult {
   /** Photos the database points to but whose files were already gone. */
   missingImages: number;
+  /** Voice notes the database points to but whose files were already gone. */
+  missingAudio: number;
 }
 
 export interface ImportSummary extends ImportResult {
   /** Photos the backup points to but did not contain, or that were not valid images. */
   missingImages: number;
+  /** Voice notes the backup points to but did not contain. */
+  missingAudio: number;
 }
 
 /** A fresh, empty working folder in the cache. Removes what a previous run left. */
@@ -51,6 +62,7 @@ export class BackupService {
   constructor(
     private readonly backupRepository: BackupRepository,
     private readonly imageStorage: BackupImageStorage,
+    private readonly audioStorage: BackupAudioStorage,
     private readonly searchService: SearchService,
     private readonly settingsService: SettingsService,
   ) {}
@@ -69,6 +81,12 @@ export class BackupService {
     for (const name of this.backupRepository.imageFileNames(data)) {
       if (await this.imageStorage.imageExists(name)) imageUris.push(this.imageStorage.getImageUri(name));
       else missingImages += 1;
+    }
+    // Clip names are UUIDs, so they sit beside the photos in the zip without clashing.
+    let missingAudio = 0;
+    for (const name of this.backupRepository.audioFileNames(data)) {
+      if (await this.audioStorage.audioExists(name)) imageUris.push(this.audioStorage.getAudioUri(name));
+      else missingAudio += 1;
     }
 
     // Kept until the next export: the share target may still be reading the zip after the sheet closes.
@@ -91,7 +109,7 @@ export class BackupService {
       key: SETTING_KEYS.BACKUP.LAST_BACKUP_AT,
       value: String(Date.now()),
     });
-    return { missingImages };
+    return { missingImages, missingAudio };
   }
 
   /**
@@ -141,7 +159,9 @@ export class BackupService {
 
     // Photos first: if saving the rows fails, the new photos are removed again.
     const added: string[] = [];
+    const addedAudio: string[] = [];
     let missingImages = 0;
+    let missingAudio = 0;
     let result: ImportResult;
     try {
       for (const name of this.backupRepository.imageFileNames(data)) {
@@ -155,9 +175,18 @@ export class BackupService {
           missingImages += 1;
         }
       }
+      for (const name of this.backupRepository.audioFileNames(data)) {
+        try {
+          if (await this.audioStorage.importAudio(new File(directory, name).uri, name)) addedAudio.push(name);
+        } catch (error) {
+          if (!isImageStorageError(error) || error.code !== "FILE_NOT_FOUND") throw error;
+          missingAudio += 1;
+        }
+      }
       result = await this.backupRepository.restore(data);
     } catch (error) {
       await this.imageStorage.deleteImages(added);
+      await this.audioStorage.deleteAudioFiles(addedAudio);
       throw error;
     }
 
@@ -166,6 +195,6 @@ export class BackupService {
       console.error("Could not rebuild the search index after import.", error);
     });
 
-    return { ...result, missingImages };
+    return { ...result, missingImages, missingAudio };
   }
 }

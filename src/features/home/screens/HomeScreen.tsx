@@ -1,5 +1,4 @@
 import { router } from "expo-router";
-import { Plus } from "lucide-react-native";
 import * as ImagePicker from "expo-image-picker";
 import { useEffect, useRef } from "react";
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
@@ -21,7 +20,8 @@ import { useNoteFontSize } from "@/features/settings/stores/settings.store";
 import { htmlToPlain, splitQuotes } from "@/shared/utils/note-text";
 import { plural } from "@/shared/utils/plural";
 import { pressed as pressFeedback } from "@/theme/motion";
-import { bookCoverWidth, buttonSize, noteCardPeek } from "@/theme/sizes";
+import { radius } from "@/theme/radius";
+import { bookCoverWidth, buttonSize, iconSize, inputSize, noteCardPeek } from "@/theme/sizes";
 import { spacing } from "@/theme/spacing";
 import { noteText, quoteText, textStyles } from "@/theme/typography";
 import { useColors } from "@/theme/useColors";
@@ -184,21 +184,39 @@ function Hero({ book, lastNote, notePages }: { book: Book; lastNote?: Date; note
       >
         <ProgressBar book={book} notePages={notePages} right={lastNote && `last note ${ago(lastNote)}`} />
       </Pressable>
-      <View style={styles.capture}>
-        <Button icon={Plus} title="Add a thought" style={styles.flex} onPress={() => openNote({ bookId: book.id })} />
-        {CAPTURE_MODES.filter((m) => m.mode !== "text").map((m) => (
-          <Button
-            key={m.mode}
-            secondary
-            icon={m.icon}
-            label={m.label}
-            style={styles.captureMode}
-            onPress={() => openNote({ bookId: book.id, capture: m.mode })}
-          />
-        ))}
-      </View>
+      <Composer bookId={book.id} />
       <PageSheet ref={pageSheet} book={book} onDone={(then) => pageSheet.current?.dismiss(then)} />
     </Card>
+  );
+}
+
+/** One Keep-style bar: tap the text to write, or an icon on the right to capture another way. */
+function Composer({ bookId }: { bookId: string }) {
+  const colors = useColors();
+  const [text, ...others] = CAPTURE_MODES;
+  return (
+    <View style={[styles.composer, { backgroundColor: colors.surfaceSecondary }]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Add a thought"
+        onPress={() => openNote({ bookId })}
+        style={({ pressed }) => [styles.composerText, pressed && styles.pressed]}
+      >
+        <text.icon size={iconSize.md} color={colors.textSecondary} />
+        <AppText muted>Add a thought…</AppText>
+      </Pressable>
+      {others.map((m) => (
+        <Pressable
+          key={m.mode}
+          accessibilityRole="button"
+          accessibilityLabel={m.label}
+          onPress={() => openNote({ bookId, capture: m.mode })}
+          style={({ pressed }) => [styles.composerIcon, pressed && styles.pressed]}
+        >
+          <m.icon size={iconSize.md} color={colors.textSecondary} />
+        </Pressable>
+      ))}
+    </View>
   );
 }
 
@@ -264,8 +282,9 @@ const styles = StyleSheet.create({
   shelfItem: { width: bookCoverWidth.md, gap: spacing.xs },
   hero: { marginHorizontal: spacing.base },
   heroRow: { flexDirection: "row", gap: spacing.base },
-  capture: { flexDirection: "row", gap: spacing.sm },
-  captureMode: { width: buttonSize.md, paddingHorizontal: 0 },
+  composer: { flexDirection: "row", alignItems: "center", height: inputSize.md, borderRadius: radius.full, paddingRight: spacing.xs },
+  composerText: { flex: 1, flexDirection: "row", alignItems: "center", gap: spacing.sm, alignSelf: "stretch", paddingLeft: spacing.base },
+  composerIcon: { width: buttonSize.md, height: buttonSize.md, alignItems: "center", justifyContent: "center" },
   card: { justifyContent: "space-between" },
   cardText: { gap: spacing.xs },
   mark: { ...textStyles.quoteMark, marginBottom: -spacing.md },

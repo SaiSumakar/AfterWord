@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { router, useLocalSearchParams, useNavigation, usePreventRemove } from "expo-router";
-import { ArrowLeft, BookOpen, Camera, EllipsisVertical, Hash, ImagePlus, Images, Plus, Quote, Trash2, X } from "lucide-react-native";
+import { ArrowLeft, BookOpen, Camera, EllipsisVertical, Hash, ImagePlus, Images, Mic, Plus, Quote, Trash2, X } from "lucide-react-native";
 import { useEffect, useEffectEvent, useRef, useState, type ComponentRef } from "react";
 import {
   AppState,
@@ -29,6 +29,8 @@ import { PhotoViewer } from "@/features/notes/components/PhotoViewer";
 import { useNotes } from "@/features/notes/hooks/useNotes";
 import { openNote } from "@/features/notes/open-note";
 import { pickPhotos as pick } from "@/features/notes/pick-photos";
+import { VoiceCard } from "@/features/notes/voice/VoiceCard";
+import { recordVoice } from "@/features/notes/voice/VoiceRecorder";
 import { pendingSave, trackSave } from "@/features/notes/pending-saves";
 import { haptics } from "@/features/settings/haptics";
 import { useNoteFontSize } from "@/features/settings/stores/settings.store";
@@ -46,6 +48,9 @@ type Params = {
   bookId?: string;
   /** A photo to start the note with, taken before the editor opened. */
   photo?: string;
+  /** A voice clip to start the note with, and its length in milliseconds. */
+  audio?: string;
+  audioMs?: string;
 };
 
 export default function NoteEditorScreen() {
@@ -79,6 +84,7 @@ export default function NoteEditorScreen() {
 }
 
 type Photo = { id?: string; uri: string };
+type Clip = { id?: string; uri: string; durationMs: number };
 
 type Draft = {
   noteId?: string;
@@ -89,13 +95,14 @@ type Draft = {
   page: string;
   tagIds: string[];
   photos: Photo[];
+  clips: Clip[];
 };
 
 // What the user typed in a save that failed, until the editor is reopened with it.
 let failedDraft: Draft | undefined;
 
 const snapshot = (d: Omit<Draft, "noteId" | "bookId">) =>
-  JSON.stringify([d.title, d.body, d.quotes, d.page, d.tagIds, d.photos.map((p) => p.uri)]);
+  JSON.stringify([d.title, d.body, d.quotes, d.page, d.tagIds, d.photos.map((p) => p.uri), d.clips.map((c) => c.uri)]);
 
 function reportFailedSave(error: unknown, draft: Draft) {
   showDialog("Note not saved", error instanceof Error ? error.message : String(error), [
@@ -145,6 +152,7 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
     page: note?.pageNumber?.toString() ?? "",
     tagIds: note?.tags.map((t) => t.id) ?? [],
     photos: (note?.images ?? []) as Photo[],
+    clips: (note?.audio ?? []) as Clip[],
   }));
   const start = draft ?? stored;
   const [title, setTitle] = useState(start.title);
@@ -157,6 +165,10 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
     ...start.photos.filter((p) => !p.id || stored.photos.some((s) => s.id === p.id)),
     ...(params.photo && !note ? [{ uri: params.photo }] : []),
   ]);
+  const [clips, setClips] = useState<Clip[]>(() => [
+    ...start.clips.filter((c) => !c.id || stored.clips.some((s) => s.id === c.id)),
+    ...(params.audio && !note ? [{ uri: params.audio, durationMs: Number(params.audioMs) || 0 }] : []),
+  ]);
   const [showPage, setShowPage] = useState(!!start.page);
   const [newTag, setNewTag] = useState("");
   const [tagError, setTagError] = useState("");
@@ -165,6 +177,8 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
   const [saved, setSaved] = useState(() => snapshot(stored));
 
   const noteId = useRef(note?.id);
+  // Each photo or clip this visit stored: its local uri → the id it was stored as.
+  const storedAs = useRef(new Map<string, string>());
   const queue = useRef<Promise<void>>(Promise.resolve());
   const discarded = useRef(false);
   // Whether this visit stored anything, for the "saved" haptic on leaving.
@@ -177,10 +191,11 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
 
   const isNew = !note;
 
-  const current = { title, body, quotes, page, tagIds, photos };
+  const current = { title, body, quotes, page, tagIds, photos, clips };
   const currentSnapshot = snapshot(current);
   const dirty = currentSnapshot !== saved;
   const hasText = !!(title.trim() || body.trim() || joinQuotes(quotes));
+  const hasAttachment = photos.length > 0 || clips.length > 0;
 
   /**
    * Queues a write of unsaved changes. Throws straight away if the note cannot be
@@ -191,9 +206,9 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
 
     const referenceText = joinQuotes(quotes);
     // Nothing typed or attached on a new note: leave without creating it.
-    if (!noteId.current && !hasText && !photos.length && !tagIds.length && !page) return;
-    if (!hasText && !photos.length) {
-      throw new Error("Add a title, some text, a quote or a photo to save this note.");
+    if (!noteId.current && !hasText && !hasAttachment && !tagIds.length && !page) return;
+    if (!hasText && !hasAttachment) {
+      throw new Error("Add a title, some text, a quote, a photo or a voice note to save this note.");
     }
     const totalPages = books.find((b) => b.id === bookId)?.totalPages;
     if (page && !(Number.isInteger(Number(page)) && Number(page) > 0)) {
@@ -211,30 +226,44 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
         pageNumber: page ? Number(page) : null,
         tags: tagIds,
       };
-      const imageUris = photos.filter((p) => !p.id).map((p) => p.uri);
-      const retainedImageIds = photos.flatMap((p) => p.id ?? []);
+      // A save queued behind another runs with the lists from when it was queued, so what the
+      // earlier one stored is sent as kept, not stored twice.
+      const known = storedAs.current;
+      const isNewFile = (item: { id?: string; uri: string }) => !item.id && !known.has(item.uri);
+      const idOf = (item: { id?: string; uri: string }) => item.id ?? known.get(item.uri) ?? [];
+      const imageUris = photos.filter(isNewFile).map((p) => p.uri);
+      const retainedImageIds = photos.flatMap(idOf);
+      const audio = clips.filter(isNewFile).map(({ uri, durationMs }) => ({ uri, durationMs }));
+      const retainedAudioIds = clips.flatMap(idOf);
       const result = noteId.current
         ? await updateNoteWithImages({
             note: { id: noteId.current, ...fields },
             retainedImageIds,
             imageUris,
+            retainedAudioIds,
+            audio,
           })
-        : imageUris.length
-          ? await createNoteWithImages({ note: { bookId, ...fields }, imageUris })
+        : imageUris.length || audio.length
+          ? await createNoteWithImages({ note: { bookId, ...fields }, imageUris, audio })
           : await createNote({ bookId, ...fields });
 
       noteId.current = result.id;
       wrote.current = true;
       setPersisted(true);
-      // Autosave runs while editing: keep photos added or removed during this write.
-      const sent = new Set(imageUris);
-      setPhotos((list) => [
-        ...result.images.filter(
-          (image) => !retainedImageIds.includes(image.id) || list.some((p) => p.id === image.id),
-        ),
-        ...list.filter((p) => !p.id && !sent.has(p.uri)),
-      ]);
-      setSaved(snapshot({ ...current, photos: result.images }));
+      // New rows come last, in the order they were sent.
+      const added = <T extends { id: string }>(rows: T[], uris: string[]) =>
+        rows.slice(rows.length - uris.length).forEach((row, i) => known.set(uris[i], row.id));
+      added(result.images, imageUris);
+      added(result.audio, audio.map((c) => c.uri));
+      // Autosave runs while editing: swap in the stored copies, and keep what was added or
+      // removed during this write as it is.
+      const swap = <T extends { id?: string; uri: string }>(list: T[], rows: T[]) => {
+        const byId = new Map(rows.map((row) => [row.id, row]));
+        return list.map((item) => byId.get(item.id ?? known.get(item.uri)) ?? item);
+      };
+      setPhotos((list) => swap(list, result.images));
+      setClips((list) => swap(list, result.audio));
+      setSaved(snapshot({ ...current, photos: result.images, clips: result.audio }));
     };
 
     // One write at a time, so a new note cannot be created twice.
@@ -303,7 +332,7 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
       setLeaving(data.action);
     } catch (error) {
       // Emptied after an autosave: the stored note would otherwise keep its old text.
-      if (noteId.current && !hasText && !photos.length) {
+      if (noteId.current && !hasText && !hasAttachment) {
         showDialog("Delete this empty note?", undefined, [
           { text: "Keep editing", style: "cancel" },
           { text: "Delete", style: "destructive", onPress: () => void deleteNow(() => setLeaving(data.action)) },
@@ -333,12 +362,25 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
   };
 
   // A note started from a photo keeps the keyboard down, so the photo stays in view.
-  const focusBody = isNew && !params.photo;
+  const focusBody = isNew && !params.photo && !params.audio;
   useEffect(() => {
     if (!focusBody) return;
     const timer = setTimeout(() => bodyRef.current?.focus(), 300); // after the page transition
     return () => clearTimeout(timer);
   }, [focusBody]);
+
+  const addVoice = async () => {
+    Keyboard.dismiss();
+    const clip = await recordVoice();
+    if (clip) setClips((list) => [...list, clip]);
+  };
+
+  // A recording cannot be taken again, so removing one asks first.
+  const removeClip = (uri: string) =>
+    showDialog("Remove this voice note?", undefined, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Remove", style: "destructive", onPress: () => setClips((list) => list.filter((c) => c.uri !== uri)) },
+    ]);
 
   const addQuote = () =>
     // One empty box at a time.
@@ -490,6 +532,10 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
             textAlignVertical="top"
             style={[styles.body, noteText, text]}
           />
+          {/* Recordings sit below the writing, like Keep, so they never mix with photos. */}
+          {clips.map((clip) => (
+            <VoiceCard key={clip.uri} uri={clip.uri} durationMs={clip.durationMs} onRemove={() => removeClip(clip.uri)} />
+          ))}
         </KeyboardAwareScrollView>
 
         {/* Page and tags stay docked above the toolbar. */}
@@ -544,6 +590,12 @@ function Editor({ params, note }: { params: Params; note?: NoteWithDetails }) {
             label={photos.length ? `Add photo, ${photos.length} attached` : "Add photo"}
             color={active(photos.length > 0)}
             onPress={() => openSheet(photoSheet)}
+          />
+          <IconButton
+            icon={Mic}
+            label={clips.length ? `Record voice note, ${clips.length} attached` : "Record voice note"}
+            color={active(clips.length > 0)}
+            onPress={() => void addVoice()}
           />
           <IconButton
             icon={Hash}

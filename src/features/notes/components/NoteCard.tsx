@@ -1,13 +1,15 @@
 import { Image } from "expo-image";
+import { Mic } from "lucide-react-native";
 import { StyleSheet, View } from "react-native";
 
 import { AppText, Card, Chip } from "@/components/ui";
 import type { NoteWithDetails } from "@/domain/entities/note";
 import { useNoteFontSize } from "@/features/settings/stores/settings.store";
 import { openNote } from "@/features/notes/open-note";
+import { formatDuration } from "@/features/notes/voice/duration";
 import { htmlToPlain, splitQuotes } from "@/shared/utils/note-text";
 import { radius } from "@/theme/radius";
-import { borderWidth, noteImageMaxHeight, photoAspectRatio } from "@/theme/sizes";
+import { borderWidth, iconSize, noteImageMaxHeight, photoAspectRatio } from "@/theme/sizes";
 import { notePreviewStep, noteText, quoteText } from "@/theme/typography";
 import { spacing } from "@/theme/spacing";
 import { useColors } from "@/theme/useColors";
@@ -31,13 +33,17 @@ export function NoteCard({
     .filter(Boolean)
     .join(" · ");
   const quotes = splitQuotes(note.referenceText);
-  const summary = (note.title || body || quotes[0] || (image ? "Photo note" : "Note")).slice(0, 80);
+  const voiceMs = note.audio.reduce((sum, clip) => sum + clip.durationMs, 0);
+  const voice = note.audio.length
+    ? `${note.audio.length > 1 ? `${note.audio.length} voice notes · ` : ""}${formatDuration(voiceMs)}`
+    : "";
+  const summary = (note.title || body || quotes[0] || (image ? "Photo note" : voice ? "Voice note" : "Note")).slice(0, 80);
 
   return (
     <Card
       compact
       // One short label instead of every quote, tag and line being read out.
-      accessibilityLabel={`${summary}, ${meta}`}
+      accessibilityLabel={[summary, voice && `voice ${voice}`, meta].filter(Boolean).join(", ")}
       accessibilityHint="Opens the note"
       onPress={() => openNote({ id: note.id })}
     >
@@ -74,6 +80,14 @@ export function NoteCard({
           ))}
         </View>
       )}
+      {voice !== "" && (
+        <View style={styles.voice}>
+          <Mic size={iconSize.sm} color={colors.textSecondary} />
+          <AppText variant="caption" muted>
+            {voice}
+          </AppText>
+        </View>
+      )}
       <AppText variant="caption" muted numberOfLines={1}>
         {meta}
       </AppText>
@@ -85,4 +99,5 @@ const styles = StyleSheet.create({
   image: { width: "100%", borderRadius: radius.sm, maxHeight: noteImageMaxHeight },
   quote: { borderLeftWidth: borderWidth.thick, paddingLeft: spacing.sm },
   tags: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
+  voice: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
 });

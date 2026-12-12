@@ -19,7 +19,7 @@ import { assertValidFileName } from "@/infrastructure/storage/image-validation";
  */
 
 export const BACKUP_FORMAT = "afterword-backup";
-export const BACKUP_VERSION = 1;
+export const BACKUP_VERSION = 2;
 
 /** Settings that describe this device, not the user's choices. Never exported or imported. */
 export const DEVICE_SETTINGS = ["search_index_ready", "last_backup_at"];
@@ -27,7 +27,10 @@ export const DEVICE_SETTINGS = ["search_index_ready", "last_backup_at"];
 type Upgrader = (data: BackupData) => BackupData;
 
 // upgraders[n] turns a version n backup into version n + 1.
-const upgraders: Record<number, Upgrader> = {};
+const upgraders: Record<number, Upgrader> = {
+  // Version 2 added voice clips.
+  1: (data) => ({ ...data, note_audio: [] }),
+};
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -48,14 +51,7 @@ export function parseBackup(json: unknown): BackupData {
     throw new ValidationError("This backup was made by a newer version of AfterWord. Update the app first.");
   }
 
-  for (const table of BACKUP_TABLES) {
-    const rows = json[table];
-    if (!Array.isArray(rows)) throw invalid();
-    for (const row of rows) {
-      if (!isObject(row) || !Object.values(row).every(isSqlValue)) throw invalid();
-    }
-  }
-
+  // Upgraded first, so tables added since the backup was made exist before they are checked.
   let data = json as BackupData;
   for (let v = version; v < BACKUP_VERSION; v++) {
     const upgrade = upgraders[v];
@@ -64,9 +60,31 @@ export function parseBackup(json: unknown): BackupData {
   }
   data.meta.version = BACKUP_VERSION;
 
+  for (const table of BACKUP_TABLES) {
+    const rows = data[table];
+    if (!Array.isArray(rows)) throw invalid();
+    for (const row of rows) {
+      if (!isObject(row) || !Object.values(row).every(isSqlValue)) throw invalid();
+    }
+  }
+
   // Every file name must be safe before anything touches the disk.
   imageFileNames(data);
+  audioFileNames(data);
   return data;
+}
+
+/** Voice clip file names the rows point to. Throws on unsafe names. */
+export function audioFileNames(data: BackupData): string[] {
+  const names = [...new Set(data.note_audio.map((row) => row.file_name as string))];
+  for (const name of names) {
+    try {
+      assertValidFileName(name);
+    } catch {
+      throw invalid();
+    }
+  }
+  return names;
 }
 
 /** Image file names the rows point to. Covers that are web URLs are skipped. Throws on unsafe names. */
@@ -157,6 +175,12 @@ export async function restoreBackup(db: SQLiteDatabase, data: BackupData): Promi
   for (const row of data.note_images) {
     if (!newNotes.has(row.note_id) || (await exists("note_images", "id", row.id))) continue;
     await insert("note_images", row, cols);
+  }
+
+  cols = await columns("note_audio");
+  for (const row of data.note_audio) {
+    if (!newNotes.has(row.note_id) || (await exists("note_audio", "id", row.id))) continue;
+    await insert("note_audio", row, cols);
   }
 
   // The user's current preferences win over the backup's.

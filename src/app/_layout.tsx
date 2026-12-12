@@ -22,6 +22,7 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 
 import { DialogHost } from "@/components/Dialog";
 import { SummarySheetHost } from "@/features/books/components/SummarySheet";
+import { VoiceRecorderHost } from "@/features/notes/voice/VoiceRecorder";
 import { initializeContainer } from "@/di/container";
 import { useBookStore } from "@/features/books/stores/book.store";
 import { useNoteStore } from "@/features/notes/stores/note.store";
@@ -169,6 +170,7 @@ export default function RootLayout() {
         <Stack.Screen name="tags" />
       </Stack>
       <SummarySheetHost />
+      <VoiceRecorderHost />
       <DialogHost />
       {/* "auto" follows the in-app theme too: it overrides the colour scheme. */}
       <StatusBar style="auto" />

@@ -9,6 +9,7 @@ import {
   BACKUP_FORMAT,
   BACKUP_VERSION,
   DEVICE_SETTINGS,
+  audioFileNames,
   imageFileNames,
   parseBackup,
   restoreBackup,
@@ -38,6 +39,10 @@ export class SQLiteBackupRepository implements BackupRepository {
 
   imageFileNames(data: BackupData): string[] {
     return imageFileNames(data);
+  }
+
+  audioFileNames(data: BackupData): string[] {
+    return audioFileNames(data);
   }
 
   async restore(data: BackupData): Promise<ImportResult> {

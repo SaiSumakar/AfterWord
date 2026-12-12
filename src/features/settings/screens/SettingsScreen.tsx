@@ -35,6 +35,17 @@ const SIZES: [ReadingFontSize, string][] = [
   ["large", "Large"],
 ];
 
+/** "a", "a and b", "a, b and c". */
+const joinAnd = (items: string[]) =>
+  items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : (items[0] ?? "");
+
+/** "2 photos and 1 voice note", naming only the kinds that are missing. */
+const missingFiles = ({ missingImages, missingAudio }: { missingImages: number; missingAudio: number }) =>
+  joinAnd([
+    ...(missingImages ? [plural(missingImages, "photo")] : []),
+    ...(missingAudio ? [plural(missingAudio, "voice note")] : []),
+  ]);
+
 export default function SettingsScreen() {
   const colors = useColors();
   const { theme, fontSize, setTheme, setFontSize } = useSettingsStore();
@@ -49,8 +60,8 @@ export default function SettingsScreen() {
       const result = await container.backupService.exportBackup();
       if (!result) {
         showDialog("Sharing isn't available", "This device can't share files, so the backup could not be saved.");
-      } else if (result.missingImages > 0) {
-        showDialog("Backup created", `${plural(result.missingImages, "photo")} could not be found and were left out.`);
+      } else if (result.missingImages + result.missingAudio > 0) {
+        showDialog("Backup created", `${missingFiles(result)} could not be found and left out.`);
       }
       await useSettingsStore.getState().load();
     } catch (error) {
@@ -72,13 +83,16 @@ export default function SettingsScreen() {
         useTagStore.getState().fetchTags(),
         useSettingsStore.getState().load(),
       ]);
-      const { books, notes, note_images } = result.added;
-      const missing = result.missingImages > 0 ? ` ${plural(result.missingImages, "photo")} could not be restored.` : "";
+      const { books, notes, note_images, note_audio } = result.added;
+      const missing =
+        result.missingImages + result.missingAudio > 0 ? ` ${missingFiles(result)} could not be restored.` : "";
+      const added = [plural(books, "book"), plural(notes, "note"), plural(note_images, "photo")];
+      if (note_audio > 0) added.push(plural(note_audio, "voice note"));
       showDialog(
         "Import complete",
-        books + notes + note_images === 0
+        books + notes + note_images + note_audio === 0
           ? `Everything in this backup is already in AfterWord.${missing}`
-          : `Added ${plural(books, "book")}, ${plural(notes, "note")} and ${plural(note_images, "photo")}.${missing}`,
+          : `Added ${joinAnd(added)}.${missing}`,
       );
     } catch (error) {
       showError(error);

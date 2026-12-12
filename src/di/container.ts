@@ -8,6 +8,7 @@ import { SettingsService } from "@/application/settings.service";
 import { initializeDatabase } from "@/infrastructure/database/db";
 
 import { SQLiteBookRepository } from "@/infrastructure/database/repositories/sqlite-book.repository";
+import { SQLiteNoteAudioRepository } from "@/infrastructure/database/repositories/sqlite-note-audio.repository";
 import { SQLiteNoteImageRepository } from "@/infrastructure/database/repositories/sqlite-note-image.repository";
 import { SQLiteNoteRepository } from "@/infrastructure/database/repositories/sqlite-note.repository";
 import { SQLiteNoteTagRepository } from "@/infrastructure/database/repositories/sqlite-note-tag.repository";
@@ -25,6 +26,15 @@ import {
   saveImage,
   saveRemoteImage,
 } from "@/infrastructure/storage/image-storage";
+import {
+  audioExists,
+  clearRecordings,
+  deleteAudioFiles,
+  discardRecording,
+  getAudioUri,
+  importAudio,
+  saveAudio,
+} from "@/infrastructure/storage/audio-storage";
 
 interface ServiceInstances {
   bookService: BookService;
@@ -78,6 +88,10 @@ export async function initializeContainer(): Promise<typeof container> {
         const noteImageRepository = new SQLiteNoteImageRepository();
         const noteTagRepository = new SQLiteNoteTagRepository();
         const tagRepository = new SQLiteTagRepository();
+        const noteAudioRepository = new SQLiteNoteAudioRepository();
+        const audioStorage = { saveAudio, getAudioUri, audioExists, importAudio, deleteAudioFiles, discardRecording };
+        // Nothing is recording or waiting to be saved yet, so whatever the recorder left is unused.
+        clearRecordings();
 
         const imageStorage = {
           saveImage,
@@ -96,6 +110,8 @@ export async function initializeContainer(): Promise<typeof container> {
             noteRepository,
             noteImageRepository,
             imageStorage,
+            noteAudioRepository,
+            audioStorage,
           ),
           noteService: new NoteService(
             noteRepository,
@@ -104,6 +120,8 @@ export async function initializeContainer(): Promise<typeof container> {
             imageStorage,
             noteTagRepository,
             tagRepository,
+            noteAudioRepository,
+            audioStorage,
           ),
           tagService: new TagService(tagRepository),
           searchService,
@@ -111,6 +129,7 @@ export async function initializeContainer(): Promise<typeof container> {
           backupService: new BackupService(
             new SQLiteBackupRepository(),
             { getImageUri, imageExists, importImage, deleteImages },
+            audioStorage,
             searchService,
             settingsService,
           ),

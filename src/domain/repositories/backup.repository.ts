@@ -4,6 +4,7 @@ export const BACKUP_TABLES = [
   "notes",
   "note_tags",
   "note_images",
+  "note_audio",
   "settings",
 ] as const;
 
@@ -33,6 +34,9 @@ export interface BackupRepository {
 
   /** Image file names the backup's rows point to. */
   imageFileNames(data: BackupData): string[];
+
+  /** Voice clip file names the backup's rows point to. */
+  audioFileNames(data: BackupData): string[];
 
   /** Adds the backup's rows in one transaction. Existing rows are kept. */
   restore(data: BackupData): Promise<ImportResult>;
