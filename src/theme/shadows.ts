@@ -8,6 +8,14 @@ export const shadows = {
     shadowRadius: 12,
     elevation: 8,
   },
+  /** Book covers: a small lift so a pale cover still reads as an object. */
+  cover: {
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.16,
+    shadowRadius: 4,
+    elevation: 2,
+  },
   /** The add button. */
   raised: {
     shadowColor: "#000000",
